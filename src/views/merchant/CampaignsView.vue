@@ -18,7 +18,7 @@ const types: Record<string, string> = { DISCOUNT: '折扣', FULL_REDUCE: '满减
 const empty = (): CampaignForm => ({
   title: '',
   campaignType: 'DISCOUNT',
-  ruleJson: '{}',
+  ruleJson: '{"discount":0.8}',
   startAt: '',
   endAt: '',
 });

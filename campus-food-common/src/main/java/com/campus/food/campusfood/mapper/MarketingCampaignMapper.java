@@ -49,7 +49,7 @@ public interface MarketingCampaignMapper {
     List<MarketingCampaign> selectActive(@Param("merchantId") Long merchantId,
                                          @Param("now") LocalDateTime now);
 
-    List<MarketingCampaign> selectActiveFullReductions(@Param("merchantId") Long merchantId,
+    List<MarketingCampaign> selectActiveOrderPromotions(@Param("merchantId") Long merchantId,
                                                         @Param("now") LocalDateTime now);
 
     /**

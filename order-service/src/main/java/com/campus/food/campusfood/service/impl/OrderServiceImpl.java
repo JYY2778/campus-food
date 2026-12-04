@@ -22,6 +22,7 @@ import com.campus.food.campusfood.common.UserContext;
 import com.campus.food.campusfood.dto.OrderLineDTO;
 import com.campus.food.campusfood.dto.PlaceOrderDTO;
 import com.campus.food.campusfood.entity.FullReductionRule;
+import com.campus.food.campusfood.entity.PercentageDiscountRule;
 import com.campus.food.campusfood.entity.MarketingCampaign;
 import com.campus.food.campusfood.mapper.MarketingCampaignMapper;
 import com.campus.food.campusfood.entity.FoodItem;
@@ -164,7 +165,7 @@ public class OrderServiceImpl implements OrderService {
         order.setUserId(userId);
         order.setMerchantId(merchantId);
         order.setTotalAmount(total);
-        applyFullReduction(order, now);
+        applyBestPromotion(order, now);
         order.setStatus(STATUS_PAID);
         order.setDeliveryType(dto.getDeliveryType());
         order.setDeliveryAddress(blankToNull(dto.getDeliveryAddress()));
@@ -202,18 +203,22 @@ public class OrderServiceImpl implements OrderService {
         return vo;
     }
 
-    private void applyFullReduction(FoodOrder order, LocalDateTime now) {
+    private void applyBestPromotion(FoodOrder order, LocalDateTime now) {
         BigDecimal total = order.getTotalAmount();
         BigDecimal best = BigDecimal.ZERO;
-        for (MarketingCampaign campaign : campaignMapper.selectActiveFullReductions(order.getMerchantId(), now)) {
+        for (MarketingCampaign campaign : campaignMapper.selectActiveOrderPromotions(order.getMerchantId(), now)) {
             try {
-                BigDecimal saving = FullReductionRule.parse(campaign.getRuleJson()).discountFor(total);
+                BigDecimal saving = switch (campaign.getCampaignType()) {
+                    case "DISCOUNT" -> PercentageDiscountRule.parse(campaign.getRuleJson()).discountFor(total);
+                    case "FULL_REDUCE" -> FullReductionRule.parse(campaign.getRuleJson()).discountFor(total);
+                    default -> BigDecimal.ZERO;
+                };
                 if (saving.compareTo(best) > 0) {
                     best = saving;
                     order.setCampaignId(campaign.getId());
                 }
             } catch (IllegalArgumentException e) {
-                log.warn("跳过无效满减规则，活动 ID {}", campaign.getId());
+                log.warn("跳过无效优惠规则，活动 ID {}", campaign.getId());
             }
         }
         order.setDiscountAmount(best);

@@ -78,7 +78,7 @@ export default defineConfig({
 
 ## 按模块：先做已实现的
 
-首页轮播和进行中的优惠分别调用 `GET /food/banners` 和 `GET /food/campaigns`。商家通过 `/merchant/campaigns` 创建和管理活动。学生下单自动采用本店已达门槛且减免最多的一项满减，同额取活动 ID 最小的一项。
+首页轮播和进行中的优惠分别调用 `GET /food/banners` 和 `GET /food/campaigns`。商家通过 `/merchant/campaigns` 创建和管理活动。学生下单自动采用本店减免最多的一项有效折扣或已达门槛的满减，同额取活动 ID 最小的一项。
 
 ### 登录（文档第 1 章）
 
