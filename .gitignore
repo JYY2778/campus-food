@@ -1,0 +1,49 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### Cursor AI 本地配置（skills 属于个人工作流，不入库）###
+.cursor/skills/
+
+### 与项目无关的杂项 ###
+node_modules/
+dist/
+*.http
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+.screenshots/
+*.lnk
+Thumbs.db
+desktop.ini

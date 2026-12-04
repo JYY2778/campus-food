@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.food.campusfood.mapper.UserMapper">
+
+    <resultMap id="BaseResultMap" type="com.campus.food.campusfood.entity.User">
+        <id column="id" property="id" />
+        <result column="phone" property="phone" />
+        <result column="email" property="email" />
+        <result column="password_hash" property="passwordHash" />
+        <result column="nickname" property="nickname" />
+        <result column="avatar_url" property="avatarUrl" />
+        <result column="gender" property="gender" />
+        <result column="school" property="school" />
+        <result column="major" property="major" />
+        <result column="bio" property="bio" />
+        <result column="privacy_feed" property="privacyFeed" />
+        <result column="privacy_add_friend" property="privacyAddFriend" />
+        <result column="status" property="status" />
+        <result column="role_id" property="roleId" />
+        <result column="last_login_at" property="lastLoginAt" />
+        <result column="created_at" property="createdAt" />
+        <result column="updated_at" property="updatedAt" />
+        <result column="deleted" property="deleted" />
+        <result column="taste_tags" property="tasteTags" />
+        <result column="dislike_ingredients" property="dislikeIngredients" />
+    </resultMap>
+
+    <!-- 固定列插入：注册写入字段；created_at/updated_at 走表默认值 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user (
+            phone, email, password_hash, nickname, gender,
+            privacy_feed, privacy_add_friend, status, role_id, deleted
+        ) VALUES (
+            #{phone}, #{email}, #{passwordHash}, #{nickname}, #{gender},
+            #{privacyFeed}, #{privacyAddFriend}, #{status}, #{roleId}, #{deleted}
+        )
+    </insert>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT id, phone, email, password_hash, nickname, avatar_url, gender, school, major, bio,
+               privacy_feed, privacy_add_friend, status, role_id, last_login_at, created_at, updated_at, deleted, taste_tags, dislike_ingredients
+        FROM sys_user
+        WHERE id = #{id}
+          AND deleted = 0
+    </select>
+
+    <select id="selectByPhone" resultMap="BaseResultMap">
+        SELECT id, phone, email, password_hash, nickname, avatar_url, gender, school, major, bio,
+               privacy_feed, privacy_add_friend, status, role_id, last_login_at, created_at, updated_at, deleted, taste_tags, dislike_ingredients
+        FROM sys_user
+        WHERE phone = #{phone}
+          AND deleted = 0
+    </select>
+
+    <select id="countByPhone" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM sys_user WHERE phone = #{phone} AND deleted = 0
+    </select>
+
+    <select id="countByEmail" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM sys_user WHERE email = #{email} AND deleted = 0
+    </select>
+
+    <select id="selectByEmail" resultMap="BaseResultMap">
+        SELECT id, phone, email, password_hash, nickname, avatar_url, gender, school, major, bio,
+               privacy_feed, privacy_add_friend, status, role_id, last_login_at, created_at, updated_at, deleted, taste_tags, dislike_ingredients  
+        FROM sys_user
+        WHERE email = #{email}
+          AND deleted = 0
+    </select>
+
+    <!-- 按主键动态更新：仅非 null 字段写入 -->
+    <update id="updateById">
+        UPDATE sys_user
+        <set>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="email != null">email = #{email},</if>
+            <if test="passwordHash != null">password_hash = #{passwordHash},</if>
+            <if test="nickname != null">nickname = #{nickname},</if>
+            <if test="avatarUrl != null">avatar_url = #{avatarUrl},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <if test="school != null">school = #{school},</if>
+            <if test="major != null">major = #{major},</if>
+            <if test="bio != null">bio = #{bio},</if>
+            <if test="privacyFeed != null">privacy_feed = #{privacyFeed},</if>
+            <if test="privacyAddFriend != null">privacy_add_friend = #{privacyAddFriend},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="roleId != null">role_id = #{roleId},</if>
+            <if test="lastLoginAt != null">last_login_at = #{lastLoginAt},</if>
+            <if test="createdAt != null">created_at = #{createdAt},</if>
+            <if test="updatedAt != null">updated_at = #{updatedAt},</if>
+            <if test="deleted != null">deleted = #{deleted},</if>
+            <if test="tasteTags != null">taste_tags = #{tasteTags},</if>
+            <if test="dislikeIngredients != null">dislike_ingredients = #{dislikeIngredients},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateLastLoginAt">
+        UPDATE sys_user
+        SET last_login_at = #{lastLoginAt}
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="logicalDeleteById">
+        UPDATE sys_user
+        SET deleted = 1
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sys_user
+        SET status = #{status}
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+
+    <sql id="Admin_User_Filter">
+        FROM sys_user
+        WHERE deleted = 0
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (
+                nickname LIKE CONCAT('%', #{keyword}, '%')
+                OR phone LIKE CONCAT('%', #{keyword}, '%')
+                OR email LIKE CONCAT('%', #{keyword}, '%')
+            )
+        </if>
+    </sql>
+
+    <select id="countByAdminFilter" resultType="int">
+        SELECT COUNT(*)
+        <include refid="Admin_User_Filter" />
+    </select>
+
+    <select id="selectPageByAdminFilter" resultType="com.campus.food.campusfood.vo.UserListVO">
+        SELECT id, nickname, phone, email, role_id AS roleId, status
+        <include refid="Admin_User_Filter" />
+        ORDER BY id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+</mapper>

@@ -1,0 +1,285 @@
+<script setup lang="ts">
+import { computed, ref, watch, type Component as VueComponent } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
+import {
+  ArrowDown,
+  Bowl,
+  Calendar,
+  ChatDotRound,
+  DataAnalysis,
+  House,
+  List,
+  MagicStick,
+  Management,
+  Menu,
+  Search,
+  Shop,
+  SwitchButton,
+  Tickets,
+  User,
+} from '@element-plus/icons-vue';
+import { ROLE, ROLE_LABEL, homeForRole } from '@/lib/session';
+import { useAuthStore } from '@/stores/auth';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: VueComponent;
+  end?: boolean;
+}
+
+interface NavSection {
+  title: string;
+  items: NavItem[];
+}
+
+const DISCOVER: NavSection = {
+  title: '逛逛',
+  items: [
+    { to: '/', label: '发现美食', icon: House, end: true },
+    { to: '/search', label: '搜索美食', icon: Search },
+    { to: '/meals', label: '拼单约饭', icon: Calendar },
+    { to: '/merchants', label: '校园店铺', icon: Shop },
+  ],
+};
+
+const PERSONAL: NavSection = {
+  title: '我的',
+  items: [
+    { to: '/orders', label: '我的订单', icon: List },
+    { to: '/friends', label: '好友与聊天', icon: ChatDotRound },
+    { to: '/me', label: '个人中心', icon: User },
+  ],
+};
+
+const MERCHANT_NAV: NavSection = {
+  title: '商家工作台',
+  items: [
+    { to: '/merchant', label: '我的店铺', icon: Shop, end: true },
+    { to: '/merchant/foods', label: '菜品管理', icon: Bowl },
+    { to: '/merchant/campaigns', label: '营销活动', icon: Tickets },
+    { to: '/merchant/orders', label: '店铺订单', icon: Tickets },
+  ],
+};
+
+const STUDENT_MERCHANT: NavSection = {
+  title: '商家',
+  items: [{ to: '/merchant', label: '商家入驻', icon: Shop }],
+};
+
+const ADMIN_NAV: NavSection = {
+  title: '平台管理',
+  items: [
+    { to: '/admin/merchants', label: '商家审核', icon: Management },
+    { to: '/admin/users', label: '用户管理', icon: User },
+    { to: '/admin/more', label: '平台运营', icon: MagicStick },
+  ],
+};
+
+const TITLES: [string, string][] = [
+  ['/search', '搜索美食'],
+  ['/food', '美食详情'],
+  ['/orders', '我的订单'],
+  ['/friends', '好友与聊天'],
+  ['/chat', '聊天'],
+  ['/meals', '拼单约饭'],
+  ['/merchants', '校园店铺'],
+  ['/me', '个人中心'],
+  ['/merchant/foods', '菜品管理'],
+  ['/merchant/orders', '店铺订单'],
+  ['/merchant', '商家工作台'],
+  ['/admin/merchants', '商家审核'],
+  ['/admin/users', '用户管理'],
+  ['/admin/more', '平台管理'],
+];
+
+function currentTitle(pathname: string): string {
+  if (pathname === '/') return '发现美食';
+  const matched = TITLES.filter(([prefix]) => pathname.startsWith(prefix)).sort(
+    (a, b) => b[0].length - a[0].length,
+  )[0];
+  return matched?.[1] ?? '校园食光';
+}
+
+const auth = useAuthStore();
+const router = useRouter();
+const route = useRoute();
+
+const drawerOpen = ref(false);
+const keyword = ref('');
+
+const navSections = computed<NavSection[]>(() => {
+  const sections: NavSection[] = [DISCOVER];
+  if (!auth.user) return sections;
+  sections.push(PERSONAL);
+  if (auth.user.roleId === ROLE.MERCHANT) sections.push(MERCHANT_NAV);
+  if (auth.user.roleId === ROLE.STUDENT) sections.push(STUDENT_MERCHANT);
+  if (auth.user.roleId === ROLE.ADMIN) sections.push(ADMIN_NAV);
+  return sections;
+});
+
+const title = computed(() => currentTitle(route.path));
+const initial = computed(() => (auth.user?.nickname ?? '同学').trim().slice(0, 1));
+const workspaceLabel = computed(() =>
+  auth.user?.roleId === ROLE.ADMIN ? '管理后台' : '商家工作台',
+);
+
+watch(
+  () => route.fullPath,
+  () => {
+    drawerOpen.value = false;
+  },
+);
+
+watch(
+  () => route.query.keyword,
+  (value) => {
+    if (route.name === 'search') keyword.value = typeof value === 'string' ? value : '';
+  },
+  { immediate: true },
+);
+
+function isActive(item: NavItem): boolean {
+  if (item.end) return route.path === item.to;
+  return route.path === item.to || route.path.startsWith(`${item.to}/`);
+}
+
+function handleSearch() {
+  const value = keyword.value.trim();
+  router.push({ name: 'search', query: value ? { keyword: value } : {} });
+}
+
+function handleCommand(command: string) {
+  if (command === 'logout') {
+    auth.signOut();
+    ElMessage.info('已退出登录');
+    router.push({ name: 'login' });
+    return;
+  }
+  if (command === 'profile') router.push({ name: 'me' });
+  if (command === 'orders') router.push({ name: 'orders' });
+  if (command === 'workspace' && auth.user) router.push(homeForRole(auth.user.roleId));
+}
+</script>
+
+<template>
+  <div class="app-shell">
+    <aside class="sidebar" :class="{ 'is-open': drawerOpen }">
+      <router-link to="/" class="brand" @click="drawerOpen = false">
+        <span class="brand__mark" aria-hidden="true">🍜</span>
+        <span class="brand__text">
+          <strong>校园食光</strong>
+          <small>美食 · 拼单 · 社交</small>
+        </span>
+      </router-link>
+
+      <nav class="sidebar__nav">
+        <div v-for="section in navSections" :key="section.title" class="nav-section">
+          <span class="nav-section__title">{{ section.title }}</span>
+          <router-link
+            v-for="item in section.items"
+            :key="item.to"
+            :to="item.to"
+            class="nav-item"
+            :class="{ 'is-active': isActive(item) }"
+          >
+            <el-icon :size="19"><component :is="item.icon" /></el-icon>
+            <span>{{ item.label }}</span>
+          </router-link>
+        </div>
+      </nav>
+
+      <div class="sidebar__footer">
+        <div v-if="auth.user" class="sidebar-user">
+          <span class="avatar-initial" :style="{ width: '38px', height: '38px', fontSize: '15px' }">
+            {{ initial }}
+          </span>
+          <div class="sidebar-user__meta">
+            <strong class="ellipsis">{{ auth.user.nickname }}</strong>
+            <span>{{ ROLE_LABEL[auth.user.roleId] ?? '用户' }}</span>
+          </div>
+          <el-tooltip content="退出登录" placement="top">
+            <button type="button" class="icon-btn" @click="handleCommand('logout')">
+              <el-icon :size="18"><SwitchButton /></el-icon>
+            </button>
+          </el-tooltip>
+        </div>
+        <div v-else class="sidebar-guest">
+          <p>登录后可以收藏、下单、发起拼单</p>
+          <router-link to="/login" class="btn btn--primary btn--block" @click="drawerOpen = false">
+            登录 / 注册
+          </router-link>
+        </div>
+      </div>
+    </aside>
+
+    <button
+      v-if="drawerOpen"
+      type="button"
+      class="sidebar-scrim"
+      aria-label="关闭菜单"
+      @click="drawerOpen = false"
+    />
+
+    <div class="app-main">
+      <header class="topbar">
+        <button type="button" class="icon-btn topbar__menu" aria-label="打开菜单" @click="drawerOpen = true">
+          <el-icon :size="20"><Menu /></el-icon>
+        </button>
+
+        <span class="topbar__title">{{ title }}</span>
+
+        <form class="topbar-search" @submit.prevent="handleSearch">
+          <el-icon :size="17"><Search /></el-icon>
+          <input v-model="keyword" placeholder="搜美食、店铺，比如「黄焖鸡」" aria-label="搜索美食" />
+          <button type="submit">搜索</button>
+        </form>
+
+        <div class="topbar__right">
+          <el-dropdown v-if="auth.user" trigger="click" @command="handleCommand">
+            <button type="button" class="topbar-user">
+              <span class="avatar-initial" :style="{ width: '30px', height: '30px', fontSize: '13px' }">
+                {{ initial }}
+              </span>
+              <span class="topbar-user__name">{{ auth.user.nickname }}</span>
+              <el-icon :size="12"><ArrowDown /></el-icon>
+            </button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">个人中心</el-dropdown-item>
+                <el-dropdown-item command="orders">我的订单</el-dropdown-item>
+                <el-dropdown-item
+                  v-if="auth.user.roleId === ROLE.MERCHANT || auth.user.roleId === ROLE.ADMIN"
+                  command="workspace"
+                  divided
+                >
+                  {{ workspaceLabel }}
+                </el-dropdown-item>
+                <el-dropdown-item command="logout" divided>
+                  <el-icon><SwitchButton /></el-icon>
+                  退出登录
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+          <router-link v-else to="/login" class="btn btn--primary btn--sm">登录 / 注册</router-link>
+        </div>
+      </header>
+
+      <main class="app-content">
+        <router-view v-slot="{ Component }">
+          <transition name="page" mode="out-in">
+            <component :is="Component" />
+          </transition>
+        </router-view>
+      </main>
+
+      <footer class="app-footer">
+        <span>校园食光 · 校园美食智能推荐与社交平台</span>
+        <span class="app-footer__dot">·</span>
+        <span>课程设计 Web 前端</span>
+      </footer>
+    </div>
+  </div>
+</template>

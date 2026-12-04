@@ -1,0 +1,36 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: user-service
+              uri: lb://user-service
+              predicates:
+                - Path=/auth/**,/user/**,/uploads/**
+            - id: food-service
+              uri: lb://food-service
+              predicates:
+                - Path=/food/**
+            - id: merchant-service
+              uri: lb://merchant-service
+              predicates:
+                - Path=/merchant/**,/admin/**
+            - id: social-service
+              uri: lb://social-service
+              predicates:
+                - Path=/social/**
+            - id: order-service
+              uri: lb://order-service
+              predicates:
+                - Path=/order/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/

@@ -1,0 +1,28 @@
+{
+  "name": "campus-food-web",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc --noEmit",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "mock": "node tools/demo-server.mjs 8080",
+    "demo": "npm run build && node tools/demo-server.mjs 4173"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "axios": "^1.21.1",
+    "element-plus": "^2.14.9",
+    "pinia": "^3.0.4",
+    "vue": "3.5",
+    "vue-router": "^4.6.5"
+  },
+  "devDependencies": {
+    "vite": "^6.4.6",
+    "typescript": "^5.9.3",
+    "vue-tsc": "^2.2.12",
+    "@vitejs/plugin-vue": "^5.2.4"
+  }
+}

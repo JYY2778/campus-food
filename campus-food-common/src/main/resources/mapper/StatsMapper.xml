@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.food.campusfood.mapper.StatsMapper">
+
+    <select id="selectOverview" resultType="com.campus.food.campusfood.vo.StatsOverviewVO">
+        SELECT (SELECT COUNT(*) FROM sys_user WHERE deleted = 0)    AS userCount,
+               (SELECT COUNT(*) FROM merchant WHERE deleted = 0)    AS merchantCount,
+               (SELECT COUNT(*) FROM food_order)                    AS orderCount,
+               (SELECT COALESCE(SUM(pay_amount), 0)
+                FROM food_order
+                WHERE status IN ('PAID', 'ACCEPTED', 'COMPLETED'))  AS payAmount
+    </select>
+
+    <select id="selectDaily" resultType="com.campus.food.campusfood.entity.StatDaily">
+        SELECT id, stat_date, user_total, user_new, dau, order_cnt, gmv,
+               review_cnt, merchant_active, created_at
+        FROM stat_daily
+        WHERE stat_date BETWEEN #{from} AND #{to}
+        ORDER BY stat_date ASC
+    </select>
+</mapper>

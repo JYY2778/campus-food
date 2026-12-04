@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.food.campusfood.mapper.SysUserOauthMapper">
+
+    <select id="selectByProviderOpenId" resultType="com.campus.food.campusfood.entity.SysUserOauth">
+        SELECT id, user_id, provider, open_id, union_id, extra_json, created_at
+        FROM sys_user_oauth
+        WHERE provider = #{provider}
+          AND open_id = #{openId}
+        LIMIT 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user_oauth (user_id, provider, open_id, union_id, extra_json)
+        VALUES (#{userId}, #{provider}, #{openId}, #{unionId}, #{extraJson})
+    </insert>
+</mapper>

@@ -1,0 +1,15 @@
+{
+  "name": "campus-food",
+  "private": true,
+  "workspaces": [
+    "campus-food-web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace campus-food-web --",
+    "typecheck": "npm run typecheck --workspace campus-food-web --",
+    "build": "npm run build --workspace campus-food-web --",
+    "preview": "npm run preview --workspace campus-food-web --",
+    "mock": "npm run mock --workspace campus-food-web --",
+    "demo": "npm run demo --workspace campus-food-web --"
+  }
+}
