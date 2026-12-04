@@ -51,6 +51,8 @@ npm run dev
 
 新建演示库按顺序执行根目录建表脚本、整库种子和 `sql/patch_recommend_tags.sql`。已有业务库仅在缺少口味/食材列时迁移；整库种子会清空业务表。
 
+已有演示库可在目标库单独执行 `sql/patch_demo_campaign_banner.sql`，将原始满 30 减 5 活动延至 2027-01-20 当日结束，并恢复菜品和店铺首页轮播。
+
 ### 注册验证码
 
 user-service 通过 Brevo 投递验证码。启动服务前设置环境变量 `BREVO_API_KEY`，邮箱渠道设置已验证的 `BREVO_EMAIL_SENDER`，短信渠道设置已开通的 `BREVO_SMS_SENDER`。本地联调可通过 `app.verification.base-url` 指向兼容的测试接收器。验证码有效期为 5 分钟。

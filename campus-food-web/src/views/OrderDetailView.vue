@@ -104,7 +104,7 @@ const timeline = computed(() => {
           </el-table>
 
           <div class="order-total">
-            <span>商品合计 {{ money(order.totalAmount) }} · 实付</span>
+            <span>商品合计 {{ money(order.totalAmount) }}<template v-if="order.totalAmount > order.payAmount"> · 已减 {{ money(order.totalAmount - order.payAmount) }}</template> · 实付</span>
             <strong>{{ money(order.payAmount) }}</strong>
           </div>
         </div>

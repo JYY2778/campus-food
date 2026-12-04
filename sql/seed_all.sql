@@ -423,8 +423,8 @@ INSERT INTO recommend_slot (
   id, slot_code, title, target_type, target_id, link_url, image_url, sort_no, status,
   start_at, end_at, created_at
 ) VALUES
-(1, 'HOME_BANNER', '今日招牌', 'FOOD', 1, NULL, '/uploads/demo/banner1.jpg', 1, 1, '2026-11-01 00:00:00', '2026-11-20 23:59:00', '2026-11-01 08:00:00'),
-(2, 'HOME_BANNER', '轻食新店', 'MERCHANT', 2, NULL, '/uploads/demo/banner2.jpg', 2, 1, '2026-11-01 00:00:00', '2026-11-20 23:59:00', '2026-11-02 08:00:00'),
+(1, 'HOME_BANNER', '今日招牌', 'FOOD', 1, NULL, '/uploads/demo/banner1.jpg', 1, 1, '2026-11-01 00:00:00', NULL, '2026-11-01 08:00:00'),
+(2, 'HOME_BANNER', '轻食新店', 'MERCHANT', 2, NULL, '/uploads/demo/banner2.jpg', 2, 1, '2026-11-01 00:00:00', NULL, '2026-11-02 08:00:00'),
 (3, 'HOME_BANNER', '更多活动', 'URL', NULL, 'https://example.com/campus-food', '/uploads/demo/banner3.jpg', 3, 1, '2026-11-01 00:00:00', '2026-11-20 23:59:00', '2026-11-03 08:00:00');
 
 -- -----------------------------------------------------------------------------
@@ -686,7 +686,7 @@ INSERT INTO payment_record (
 INSERT INTO marketing_campaign (
   id, merchant_id, title, campaign_type, rule_json, start_at, end_at, status, created_at, updated_at
 ) VALUES
-(3, 4, '满30减5', 'FULL_REDUCE', '{"threshold":30,"reduce":5}', '2026-11-20 00:00:00', '2026-11-30 23:59:00', 1, '2026-11-19 10:00:00', '2026-11-19 10:00:00');
+(3, 4, '满30减5', 'FULL_REDUCE', '{"threshold":30,"reduce":5}', '2026-11-20 00:00:00', '2027-01-20 23:59:59', 1, '2026-11-19 10:00:00', '2026-11-19 10:00:00');
 
 INSERT INTO campaign_food (id, campaign_id, food_id) VALUES
 (5, 3, 13),

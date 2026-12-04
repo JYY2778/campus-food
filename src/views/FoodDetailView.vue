@@ -394,7 +394,7 @@ function invite() {
           </div>
 
           <div class="order-panel__total">
-            <span>合计 · 模拟支付</span>
+            <span>商品合计（满减在下单时自动抵扣）</span>
             <strong>{{ money(total) }}</strong>
           </div>
 

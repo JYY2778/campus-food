@@ -118,7 +118,7 @@ async function offline(item: Campaign) {
             ><el-option v-for="(label, key) in types" :key="key" :value="key" :label="label" /></el-select
         ></el-form-item>
         <el-form-item label="活动规则（JSON）"
-          ><el-input type="textarea" v-model="form.ruleJson" placeholder='例如 {"discount":0.8}'
+          ><el-input type="textarea" v-model="form.ruleJson" :placeholder="form.campaignType === 'FULL_REDUCE' ? '例如 {&quot;threshold&quot;:30,&quot;reduce&quot;:5}' : '活动规则 JSON'"
         /></el-form-item>
         <el-form-item label="开始时间"
           ><el-date-picker v-model="form.startAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss"

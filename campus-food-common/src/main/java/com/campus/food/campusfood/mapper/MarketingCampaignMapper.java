@@ -49,6 +49,9 @@ public interface MarketingCampaignMapper {
     List<MarketingCampaign> selectActive(@Param("merchantId") Long merchantId,
                                          @Param("now") LocalDateTime now);
 
+    List<MarketingCampaign> selectActiveFullReductions(@Param("merchantId") Long merchantId,
+                                                        @Param("now") LocalDateTime now);
+
     /**
      * 按主键更新活动标题、类型、规则、起止时间与状态。
      *

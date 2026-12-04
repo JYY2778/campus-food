@@ -21,6 +21,9 @@ import org.springframework.util.StringUtils;
 import com.campus.food.campusfood.common.UserContext;
 import com.campus.food.campusfood.dto.OrderLineDTO;
 import com.campus.food.campusfood.dto.PlaceOrderDTO;
+import com.campus.food.campusfood.entity.FullReductionRule;
+import com.campus.food.campusfood.entity.MarketingCampaign;
+import com.campus.food.campusfood.mapper.MarketingCampaignMapper;
 import com.campus.food.campusfood.entity.FoodItem;
 import com.campus.food.campusfood.entity.FoodOrder;
 import com.campus.food.campusfood.entity.Merchant;
@@ -78,6 +81,7 @@ public class OrderServiceImpl implements OrderService {
 
     private static final String IDEM_KEY_PREFIX = "order:idem:";
 
+    private final MarketingCampaignMapper campaignMapper;
     private final FoodOrderMapper foodOrderMapper;
     private final OrderItemMapper orderItemMapper;
     private final PaymentRecordMapper paymentRecordMapper;
@@ -99,7 +103,9 @@ public class OrderServiceImpl implements OrderService {
             PaymentRecordMapper paymentRecordMapper,
             FoodItemMapper foodItemMapper,
             MerchantMapper merchantMapper,
+            MarketingCampaignMapper campaignMapper,
             StringRedisTemplate stringRedisTemplate) {
+        this.campaignMapper = campaignMapper;
         this.foodOrderMapper = foodOrderMapper;
         this.orderItemMapper = orderItemMapper;
         this.paymentRecordMapper = paymentRecordMapper;
@@ -158,8 +164,7 @@ public class OrderServiceImpl implements OrderService {
         order.setUserId(userId);
         order.setMerchantId(merchantId);
         order.setTotalAmount(total);
-        order.setDiscountAmount(BigDecimal.ZERO);
-        order.setPayAmount(total);
+        applyFullReduction(order, now);
         order.setStatus(STATUS_PAID);
         order.setDeliveryType(dto.getDeliveryType());
         order.setDeliveryAddress(blankToNull(dto.getDeliveryAddress()));
@@ -184,7 +189,7 @@ public class OrderServiceImpl implements OrderService {
         pay.setOrderNo(orderNo);
         pay.setPayChannel(payChannel);
         pay.setTradeNo(payChannel + "-" + orderNo);
-        pay.setAmount(total);
+        pay.setAmount(order.getPayAmount());
         pay.setStatus(PAY_STATUS_SUCCESS);
         pay.setPaidAt(now);
         paymentRecordMapper.insert(pay);
@@ -193,8 +198,26 @@ public class OrderServiceImpl implements OrderService {
         vo.setOrderId(order.getId());
         vo.setOrderNo(orderNo);
         vo.setStatus(STATUS_PAID);
-        vo.setPayAmount(total);
+        vo.setPayAmount(order.getPayAmount());
         return vo;
+    }
+
+    private void applyFullReduction(FoodOrder order, LocalDateTime now) {
+        BigDecimal total = order.getTotalAmount();
+        BigDecimal best = BigDecimal.ZERO;
+        for (MarketingCampaign campaign : campaignMapper.selectActiveFullReductions(order.getMerchantId(), now)) {
+            try {
+                BigDecimal saving = FullReductionRule.parse(campaign.getRuleJson()).discountFor(total);
+                if (saving.compareTo(best) > 0) {
+                    best = saving;
+                    order.setCampaignId(campaign.getId());
+                }
+            } catch (IllegalArgumentException e) {
+                log.warn("跳过无效满减规则，活动 ID {}", campaign.getId());
+            }
+        }
+        order.setDiscountAmount(best);
+        order.setPayAmount(total.subtract(best));
     }
 
     /**

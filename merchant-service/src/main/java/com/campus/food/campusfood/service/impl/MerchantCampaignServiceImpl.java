@@ -25,6 +25,7 @@ import com.campus.food.campusfood.mapper.MerchantMapper;
 import com.campus.food.campusfood.service.MerchantCampaignService;
 import com.campus.food.campusfood.vo.CampaignVO;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.campus.food.campusfood.entity.FullReductionRule;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -179,6 +180,13 @@ public class MerchantCampaignServiceImpl implements MerchantCampaignService {
             }
         } catch (JsonProcessingException e) {
             throw new BizException("活动规则不是合法 JSON");
+        }
+        if ("FULL_REDUCE".equalsIgnoreCase(dto.getCampaignType().trim())) {
+            try {
+                FullReductionRule.parse(ruleJson);
+            } catch (IllegalArgumentException e) {
+                throw new BizException(e.getMessage());
+            }
         }
         if (dto.getStartAt() == null || dto.getEndAt() == null) {
             throw new BizException("起止时间不能为空");

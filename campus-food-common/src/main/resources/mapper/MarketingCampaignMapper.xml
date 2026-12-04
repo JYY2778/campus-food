@@ -49,6 +49,13 @@
         LIMIT 100
     </select>
 
+    <select id="selectActiveFullReductions" resultType="com.campus.food.campusfood.entity.MarketingCampaign">
+        SELECT id, rule_json FROM marketing_campaign
+        WHERE merchant_id = #{merchantId} AND campaign_type = 'FULL_REDUCE' AND status = 1
+          AND start_at &lt;= #{now} AND end_at &gt;= #{now}
+        ORDER BY id
+    </select>
+
     <update id="updateById" parameterType="com.campus.food.campusfood.entity.MarketingCampaign">
         UPDATE marketing_campaign
         SET title = #{title},
