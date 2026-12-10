@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.food.campusfood.mapper.UserCartMapper">
+
+    <sql id="Cart_Join">
+        FROM user_cart c
+        INNER JOIN food_item f ON f.id = c.food_id
+        INNER JOIN merchant m ON m.id = f.merchant_id
+    </sql>
+
+    <sql id="Cart_Row">
+        SELECT c.food_id, f.merchant_id, m.shop_name, m.campus_area,
+               f.name, f.price, f.cover_url, f.stock,
+               f.status AS food_status, f.deleted AS food_deleted,
+               m.audit_status AS merchant_audit_status,
+               m.status AS merchant_status,
+               m.deleted AS merchant_deleted,
+               c.quantity
+    </sql>
+
+    <select id="selectByUserId" resultType="com.campus.food.campusfood.vo.CartItemRowVO">
+        <include refid="Cart_Row" />
+        <include refid="Cart_Join" />
+        WHERE c.user_id = #{userId}
+        ORDER BY c.updated_at DESC, c.id DESC
+    </select>
+
+    <select id="selectByUserIdAndFoodId" resultType="com.campus.food.campusfood.vo.CartItemRowVO">
+        <include refid="Cart_Row" />
+        <include refid="Cart_Join" />
+        WHERE c.user_id = #{userId} AND c.food_id = #{foodId}
+    </select>
+
+    <select id="sumQuantity" resultType="int">
+        SELECT COALESCE(SUM(quantity), 0) FROM user_cart WHERE user_id = #{userId}
+    </select>
+
+    <insert id="upsert" parameterType="com.campus.food.campusfood.entity.UserCartItem">
+        INSERT INTO user_cart (user_id, food_id, quantity)
+        VALUES (#{userId}, #{foodId}, #{quantity})
+        ON DUPLICATE KEY UPDATE quantity = VALUES(quantity), updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <update id="updateQuantity">
+        UPDATE user_cart
+        SET quantity = #{quantity}
+        WHERE user_id = #{userId} AND food_id = #{foodId}
+    </update>
+
+    <delete id="deleteByFoodId">
+        DELETE FROM user_cart WHERE user_id = #{userId} AND food_id = #{foodId}
+    </delete>
+
+    <delete id="deleteByMerchantId">
+        DELETE c FROM user_cart c
+        INNER JOIN food_item f ON f.id = c.food_id
+        WHERE c.user_id = #{userId} AND f.merchant_id = #{merchantId}
+    </delete>
+
+    <delete id="deleteByFoodIds">
+        DELETE FROM user_cart
+        WHERE user_id = #{userId}
+          AND food_id IN
+        <foreach collection="foodIds" item="foodId" open="(" separator="," close=")">
+            #{foodId}
+        </foreach>
+    </delete>
+
+    <delete id="deleteAll">
+        DELETE FROM user_cart WHERE user_id = #{userId}
+    </delete>
+
+</mapper>
