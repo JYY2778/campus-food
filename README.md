@@ -57,6 +57,8 @@ npm run dev
 
 user-service 通过 Brevo 投递验证码。启动服务前设置环境变量 `BREVO_API_KEY`，邮箱渠道设置已验证的 `BREVO_EMAIL_SENDER`，短信渠道设置已开通的 `BREVO_SMS_SENDER`。本地联调可通过 `app.verification.base-url` 指向兼容的测试接收器。验证码有效期为 5 分钟。
 
+未配置 `BREVO_API_KEY` 时（本地开发默认），验证码不会外发，而是以 WARN 级别打印到 user-service 控制台，例如 `验证码仅写入日志：type=PHONE，target=138...，code=123456`，注册时直接填日志里的 6 位数字即可。
+
 ### 3. 启动顺序
 
 建议按顺序启动，并在 Eureka 控制台确认实例为 **UP**：
@@ -74,8 +76,8 @@ user-service 通过 Brevo 投递验证码。启动服务前设置环境变量 `B
 
 接口列表见 [docs/校园美食平台完整接口文档.md](./docs/校园美食平台完整接口文档.md)。订单商家接口走 `/order/merchant/**`，不要打 `/merchant/**`。
 
-## GitHub 版本运行配置
+## 运行配置
 
-启动 Java 服务前，设置 SPRING_DATASOURCE_PASSWORD 为本机数据库密码，并为各服务配置相同的 JWT_SECRET（至少 32 字节随机值）。
+本地运行默认使用内置的演示数据库密码与 JWT 密钥；如本机 MySQL root 密码不同，设置 CAMPUS_DB_PASSWORD 覆盖；部署到共享环境时设置 CAMPUS_JWT_SECRET（至少 32 字节随机值，各服务相同）。
 
 原项目来源：https://github.com/Qder/campus-food 。此仓库保存更新后的校园美食平台。
