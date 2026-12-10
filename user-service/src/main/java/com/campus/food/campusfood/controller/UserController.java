@@ -137,6 +137,18 @@ public class UserController {
     }
 
     /**
+     * 查看某同学的动态，需 JWT。他人只返回公开动态；
+     * 对方关闭「公开我的动态」时返回空页，本人查看不受限。
+     */
+    @GetMapping("/{id}/feeds")
+    public PageVO<FeedVO> listPublicFeeds(
+            @PathVariable Long id,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return userService.listPublicFeeds(id, page, size);
+    }
+
+    /**
      * 平台公告列表，免登录，只返回已发布公告，按发布时间倒序，最多 100 条。
      *
      * @return 公告列表，无数据时为空数组

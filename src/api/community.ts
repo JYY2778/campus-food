@@ -1,5 +1,5 @@
 import { http } from './http';
-import type { LoginVO, PageVO } from '@/types';
+import type { FeedVO, LoginVO, PageVO } from '@/types';
 
 export interface Notice {
   id: number;
@@ -56,6 +56,11 @@ export interface PublicProfile {
   school?: string;
   major?: string;
   bio?: string;
+  gender?: number;
+  tasteTags?: string | null;
+  dislikeIngredients?: string | null;
+  privacyFeed?: number;
+  createdAt?: string;
 }
 export interface FriendPost {
   feedId: number;
@@ -78,6 +83,9 @@ export async function campaigns() {
 }
 export async function publicProfile(id: number) {
   return (await http.get<PublicProfile>(`/user/${id}/public`)).data;
+}
+export async function publicFeeds(id: number, page: number, size = 5) {
+  return (await http.get<PageVO<FeedVO>>(`/user/${id}/feeds`, { params: { page, size } })).data;
 }
 export async function friendPosts(page: number) {
   return (await http.get<PageVO<FriendPost>>('/social/feeds', { params: { page, size: 10 } })).data;

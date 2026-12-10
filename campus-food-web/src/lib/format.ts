@@ -75,6 +75,14 @@ export const ORDER_STATUS_OPTIONS = [
   { value: 'CANCELLED', label: '已取消' },
 ];
 
+/** 学生端：待接单/已接单 合并展示为「进行中」 */
+export const ORDER_STATUS_USER_OPTIONS = [
+  { value: '', label: '全部订单' },
+  { value: 'ONGOING', label: '进行中' },
+  { value: 'COMPLETED', label: '已完成' },
+  { value: 'CANCELLED', label: '已取消' },
+];
+
 export const MEAL_STATUS: Record<number, { label: string; tone: string }> = {
   0: { label: '报名中', tone: 'green' },
   1: { label: '已满员', tone: 'gold' },

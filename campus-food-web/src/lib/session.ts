@@ -6,6 +6,7 @@ const USER_KEY = 'campus_food_user';
 export interface SessionUser {
   id: number;
   nickname: string;
+  avatarUrl?: string | null;
   roleId: number;
   token: string;
 }
@@ -18,7 +19,7 @@ export function saveSession(vo: LoginVO): void {
   localStorage.setItem(TOKEN_KEY, vo.token);
   localStorage.setItem(
     USER_KEY,
-    JSON.stringify({ id: vo.id, nickname: vo.nickname, roleId: vo.roleId }),
+    JSON.stringify({ id: vo.id, nickname: vo.nickname, avatarUrl: vo.avatarUrl ?? null, roleId: vo.roleId }),
   );
 }
 

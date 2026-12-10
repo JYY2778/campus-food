@@ -2630,6 +2630,33 @@ ul {
   gap: 8px;
 }
 
+.feed-images-input__thumb {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.feed-images-input__thumb--empty,
+.feed-images-input__thumb--bad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  font-size: 14px;
+  background: #f4efe6;
+}
+
+.feed-images-input__thumb--bad {
+  width: 100%;
+  height: 100%;
+  color: var(--el-color-danger);
+  font-weight: 700;
+}
+
 .feed-list {
   display: flex;
   flex-direction: column;

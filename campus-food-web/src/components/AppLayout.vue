@@ -15,12 +15,14 @@ import {
   Menu,
   Search,
   Shop,
+  ShoppingCart,
   SwitchButton,
   Tickets,
   User,
 } from '@element-plus/icons-vue';
 import { ROLE, ROLE_LABEL, homeForRole } from '@/lib/session';
 import { useAuthStore } from '@/stores/auth';
+import { useCartStore } from '@/stores/cart';
 
 interface NavItem {
   to: string;
@@ -47,6 +49,7 @@ const DISCOVER: NavSection = {
 const PERSONAL: NavSection = {
   title: '我的',
   items: [
+    { to: '/cart', label: '购物车', icon: ShoppingCart },
     { to: '/orders', label: '我的订单', icon: List },
     { to: '/friends', label: '好友与聊天', icon: ChatDotRound },
     { to: '/me', label: '个人中心', icon: User },
@@ -80,6 +83,7 @@ const ADMIN_NAV: NavSection = {
 const TITLES: [string, string][] = [
   ['/search', '搜索美食'],
   ['/food', '美食详情'],
+  ['/cart', '购物车'],
   ['/orders', '我的订单'],
   ['/friends', '好友与聊天'],
   ['/chat', '聊天'],
@@ -103,6 +107,7 @@ function currentTitle(pathname: string): string {
 }
 
 const auth = useAuthStore();
+const cart = useCartStore();
 const router = useRouter();
 const route = useRoute();
 
@@ -186,13 +191,23 @@ function handleCommand(command: string) {
           >
             <el-icon :size="19"><component :is="item.icon" /></el-icon>
             <span>{{ item.label }}</span>
+            <span v-if="item.to === '/cart' && cart.count" class="nav-badge">
+              {{ cart.count > 99 ? '99+' : cart.count }}
+            </span>
           </router-link>
         </div>
       </nav>
 
       <div class="sidebar__footer">
         <div v-if="auth.user" class="sidebar-user">
-          <span class="avatar-initial" :style="{ width: '38px', height: '38px', fontSize: '15px' }">
+          <img
+            v-if="auth.user.avatarUrl"
+            class="avatar-photo"
+            :src="auth.user.avatarUrl"
+            alt=""
+            :style="{ width: '38px', height: '38px' }"
+          />
+          <span v-else class="avatar-initial" :style="{ width: '38px', height: '38px', fontSize: '15px' }">
             {{ initial }}
           </span>
           <div class="sidebar-user__meta">
@@ -232,14 +247,21 @@ function handleCommand(command: string) {
 
         <form class="topbar-search" @submit.prevent="handleSearch">
           <el-icon :size="17"><Search /></el-icon>
-          <input v-model="keyword" placeholder="搜美食、店铺，比如「黄焖鸡」" aria-label="搜索美食" />
+          <input v-model="keyword" placeholder="搜美食、店铺，比如「盖饭」" aria-label="搜索美食" />
           <button type="submit">搜索</button>
         </form>
 
         <div class="topbar__right">
           <el-dropdown v-if="auth.user" trigger="click" @command="handleCommand">
             <button type="button" class="topbar-user">
-              <span class="avatar-initial" :style="{ width: '30px', height: '30px', fontSize: '13px' }">
+              <img
+                v-if="auth.user.avatarUrl"
+                class="avatar-photo"
+                :src="auth.user.avatarUrl"
+                alt=""
+                :style="{ width: '30px', height: '30px' }"
+              />
+              <span v-else class="avatar-initial" :style="{ width: '30px', height: '30px', fontSize: '13px' }">
                 {{ initial }}
               </span>
               <span class="topbar-user__name">{{ auth.user.nickname }}</span>
@@ -283,3 +305,26 @@ function handleCommand(command: string) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.avatar-photo {
+  flex: none;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--brand-soft);
+}
+
+.nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 99px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 11px;
+  line-height: 20px;
+  text-align: center;
+  font-weight: 600;
+}
+</style>

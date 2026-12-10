@@ -22,10 +22,12 @@ const size = 12;
 const result = ref<PageVO<FoodItemVO>>();
 const loading = ref(false);
 const error = ref<unknown>();
+let seq = 0;
 
-const hotTags = ['黄焖鸡', '麻辣烫', '咖啡', '甜品', '面食', '烧烤'];
+const hotTags = ['盖饭', '面', '咖啡', '甜品', '粥', '沙拉'];
 
 function load() {
+  const ticket = ++seq;
   if (!queryKeyword.value) {
     result.value = undefined;
     loading.value = false;
@@ -36,20 +38,28 @@ function load() {
   error.value = undefined;
   searchFoods({ keyword: queryKeyword.value, page: page.value, size })
     .then((data) => {
-      result.value = data;
+      if (ticket === seq) result.value = data;
     })
     .catch((err) => {
-      error.value = err;
+      if (ticket === seq) error.value = err;
     })
     .finally(() => {
-      loading.value = false;
+      if (ticket === seq) loading.value = false;
     });
 }
 
-watch([queryKeyword, page], () => {
-  input.value = queryKeyword.value;
-  void load();
-}, { immediate: true });
+watch(
+  [queryKeyword, page],
+  ([keyword], [prevKeyword]) => {
+    if (keyword !== prevKeyword) input.value = keyword;
+    if (prevKeyword !== undefined && keyword !== prevKeyword && page.value !== 1) {
+      page.value = 1;
+      return;
+    }
+    void load();
+  },
+  { immediate: true },
+);
 
 function submit() {
   const value = input.value.trim();
@@ -67,6 +77,11 @@ function submit() {
 
 function useTag(tag: string) {
   input.value = tag;
+  if (tag === queryKeyword.value) {
+    page.value = 1;
+    void load();
+    return;
+  }
   router.push({ name: 'search', query: { keyword: tag } });
 }
 </script>
@@ -139,7 +154,7 @@ function useTag(tag: string) {
     </template>
 
     <div v-else class="card empty-card">
-      <el-empty description="输入关键词开始搜索，比如「黄焖鸡」「奶茶」">
+      <el-empty description="输入关键词开始搜索，比如「盖饭」「咖啡」">
         <div class="chips" style="justify-content: center">
           <button v-for="tag in hotTags" :key="tag" type="button" class="chip chip--sm" @click="useTag(tag)">
             {{ tag }}

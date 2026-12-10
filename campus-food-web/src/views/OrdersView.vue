@@ -4,7 +4,7 @@ import { useRouter } from 'vue-router';
 import { Shop } from '@element-plus/icons-vue';
 import { listOrders } from '@/api/order';
 import { errText } from '@/api/http';
-import { DELIVERY_LABEL, formatDateTime, money, ORDER_STATUS_OPTIONS } from '@/lib/format';
+import { DELIVERY_LABEL, formatDateTime, money, ORDER_STATUS_USER_OPTIONS } from '@/lib/format';
 import type { OrderSummaryVO, PageVO } from '@/types';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusTag from '@/components/StatusTag.vue';
@@ -43,7 +43,7 @@ function selectStatus(value: string) {
     <PageHeader
       eyebrow="MY ORDERS"
       title="我的订单"
-      description="下单后商家会在商家端接单，状态变化会同步到这里。"
+      description="下单后可在这里查看接单、配送与完成进度。"
     >
       <template #actions>
         <el-button @click="router.push('/')">去逛逛</el-button>
@@ -52,7 +52,7 @@ function selectStatus(value: string) {
 
     <div class="chips" style="margin-bottom: 18px">
       <button
-        v-for="option in ORDER_STATUS_OPTIONS"
+        v-for="option in ORDER_STATUS_USER_OPTIONS"
         :key="option.value"
         type="button"
         class="chip"
@@ -82,7 +82,7 @@ function selectStatus(value: string) {
             <span class="order-card__no">订单号 {{ order.orderNo }}</span>
             <span class="order-card__time">{{ formatDateTime(order.createdAt) }}</span>
           </div>
-          <StatusTag kind="order" :value="order.status" />
+          <StatusTag kind="order" :value="order.status" user-view />
         </div>
         <div class="order-card__body">
           <div class="order-card__shop">

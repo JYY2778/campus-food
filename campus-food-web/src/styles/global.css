@@ -189,7 +189,8 @@ ul {
 }
 
 .page {
-  animation: page-in 0.28s ease both;
+  /* 不用 fill-mode 保留 transform：否则 .page 会成为 fixed 后代的包含块，困住 el-dialog 遮罩 */
+  animation: page-in 0.28s ease;
 }
 
 @keyframes page-in {
@@ -1571,7 +1572,8 @@ ul {
   font-size: 10px;
 }
 
-.food-card__fav {
+.food-card__fav,
+.food-card__cart {
   position: absolute;
   top: 10px;
   right: 10px;
@@ -1589,7 +1591,12 @@ ul {
   z-index: 2;
 }
 
-.food-card__fav:hover {
+.food-card__cart {
+  top: 50px;
+}
+
+.food-card__fav:hover,
+.food-card__cart:hover {
   transform: scale(1.08);
   color: var(--brand);
 }
@@ -1599,7 +1606,13 @@ ul {
   background: #fff8e9;
 }
 
-.food-card__fav:disabled {
+.food-card__cart.is-on {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.food-card__fav:disabled,
+.food-card__cart:disabled {
   cursor: default;
   opacity: 0.8;
 }
@@ -2119,6 +2132,25 @@ ul {
   letter-spacing: -0.02em;
 }
 
+.order-panel__cta {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.order-panel__cta .order-panel__submit {
+  flex: 1;
+  margin-top: 0;
+}
+
+.order-panel__cart {
+  flex: none;
+  height: 46px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: 12px;
+}
+
 .order-panel__submit {
   width: 100%;
   height: 46px;
@@ -2628,6 +2660,33 @@ ul {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.feed-images-input__thumb {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.feed-images-input__thumb--empty,
+.feed-images-input__thumb--bad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  font-size: 14px;
+  background: #f4efe6;
+}
+
+.feed-images-input__thumb--bad {
+  width: 100%;
+  height: 100%;
+  color: var(--el-color-danger);
+  font-weight: 700;
 }
 
 .feed-list {

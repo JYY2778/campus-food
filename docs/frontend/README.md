@@ -159,9 +159,9 @@ export default defineConfig({
 
 ### 订单（第 7 章）
 
-没有购物车、没有单独收银台。详情页直接：
+购物车：`GET /order/cart`　`GET /order/cart/count`　`POST /order/cart`（body `foodId` `quantity`）　`PUT /order/cart/{foodId}`（body `quantity`）　`DELETE /order/cart/{foodId}`　`DELETE /order/cart?merchantId=`（不带参数清空全部）。仅学生可用。
 
-`POST /order/orders`（body 用 `items`，模拟支付后直接 `PAID`）  
+下单（第 7.1 节）：`POST /order/orders`（body 用 `items`，模拟支付后直接 `PAID`）。下单成功后服务端自动清掉对应的购物车项。  
 `GET /order/orders`　`GET /order/orders/{orderId}`  
 商家：`GET /order/merchant/orders`  
 `POST /order/merchant/orders/{id}/accept|cancel|complete`（成功空 body）
@@ -182,7 +182,7 @@ export default defineConfig({
 
 - 不要把响应改成 `{ code, message, data }`
 - 不要把 `/social/sendFriendRequest` 改成 `/social/friend-requests`
-- 不要做购物车、结算预览、独立支付
+- 不要做结算预览、独立支付（购物车接口已提供）
 - 金额不要改成字符串
 - 文档标题 **还没做** 的接口先做页面占位即可
 - 识图、分享到微信：课设不要求接口；分享可复制详情链接
