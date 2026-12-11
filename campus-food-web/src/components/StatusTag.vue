@@ -4,7 +4,10 @@ import { computed } from 'vue';
 type Kind = 'order' | 'meal' | 'audit' | 'shop' | 'food' | 'role' | 'privacy';
 type TagType = 'primary' | 'success' | 'info' | 'warning' | 'danger';
 
-const props = defineProps<{ kind: Kind; value: string | number | null | undefined }>();
+const props = withDefaults(
+  defineProps<{ kind: Kind; value: string | number | null | undefined; userView?: boolean }>(),
+  { userView: false },
+);
 
 const MAPS: Record<Kind, Record<string, { label: string; type: TagType }>> = {
   order: {
@@ -47,8 +50,14 @@ const MAPS: Record<Kind, Record<string, { label: string; type: TagType }>> = {
   },
 };
 
+const USER_ORDER: Record<string, { label: string; type: TagType }> = {
+  PAID: { label: '进行中', type: 'primary' },
+  ACCEPTED: { label: '进行中', type: 'primary' },
+};
+
 const info = computed(() => {
   const key = String(props.value ?? '');
+  if (props.kind === 'order' && props.userView && USER_ORDER[key]) return USER_ORDER[key];
   return MAPS[props.kind][key] ?? { label: key || '—', type: 'info' as TagType };
 });
 </script>

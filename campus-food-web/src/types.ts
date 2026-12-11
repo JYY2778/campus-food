@@ -42,6 +42,7 @@ export interface LoginDTO {
 export interface LoginVO {
   id: number;
   nickname: string;
+  avatarUrl?: string | null;
   roleId: number;
   token: string;
 }

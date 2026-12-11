@@ -1,0 +1,377 @@
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue';
+import { useRouter } from 'vue-router';
+import { ElMessage } from 'element-plus';
+import { Delete } from '@element-plus/icons-vue';
+import { placeOrder } from '@/api/order';
+import { errText } from '@/api/http';
+import { useCartStore, type CartItem } from '@/stores/cart';
+import { money } from '@/lib/format';
+import PageHeader from '@/components/PageHeader.vue';
+import CoverImage from '@/components/CoverImage.vue';
+
+const router = useRouter();
+const cart = useCartStore();
+
+onMounted(() => {
+  if (!cart.loaded) {
+    cart.refresh().catch(() => {
+      /* 错误通过 cart.error 展示 */
+    });
+  }
+});
+
+const checkoutOpen = ref(false);
+const checkoutMerchantId = ref<number>();
+const submitting = ref(false);
+const form = reactive({ deliveryType: 1 as 1 | 2, address: '', remark: '' });
+
+const checkoutGroup = computed(() =>
+  cart.groups.find((group) => group.merchantId === checkoutMerchantId.value),
+);
+
+function openCheckout(merchantId: number) {
+  if (cart.hasUnavailable(merchantId)) {
+    ElMessage.warning('该店铺有下架或售罄的商品，请先移除');
+    return;
+  }
+  const group = cart.groups.find((row) => row.merchantId === merchantId);
+  if (!group || !group.items.length) return;
+  checkoutMerchantId.value = merchantId;
+  form.deliveryType = 1;
+  form.address = '';
+  form.remark = '';
+  checkoutOpen.value = true;
+}
+
+function changeQuantity(item: CartItem, value: number | undefined) {
+  if (value == null) return;
+  cart.setQuantity(item.foodId, value).catch((error) => ElMessage.error(errText(error)));
+}
+
+function removeItem(item: CartItem) {
+  cart.remove(item.foodId).catch((error) => ElMessage.error(errText(error)));
+}
+
+function retry() {
+  cart.refresh().catch(() => {
+    /* 错误通过 cart.error 展示 */
+  });
+}
+
+async function submitCheckout() {
+  const group = checkoutGroup.value;
+  if (!group) return;
+  if (form.deliveryType === 2 && !form.address.trim()) {
+    ElMessage.warning('配送到寝需要填写楼栋和房间号');
+    return;
+  }
+  submitting.value = true;
+  try {
+    const token =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const result = await placeOrder({
+      items: group.items.map((item) => ({ foodId: item.foodId, quantity: item.quantity })),
+      deliveryType: form.deliveryType,
+      deliveryAddress: form.deliveryType === 2 ? form.address.trim() : undefined,
+      remark: form.remark.trim() || undefined,
+      payChannel: 'MOCK',
+      clientOrderToken: token,
+    });
+    cart.clearMerchant(group.merchantId).catch(() => {
+      /* 后端下单时已清掉已结算项，这里失败也不影响订单 */
+    });
+    checkoutOpen.value = false;
+    ElMessage.success(`下单成功，订单号 ${result.orderNo}`);
+    router.push({ name: 'order-detail', params: { id: result.orderId } });
+  } catch (error) {
+    ElMessage.error(errText(error));
+  } finally {
+    submitting.value = false;
+  }
+}
+
+const checkoutAmount = computed(() =>
+  (checkoutGroup.value?.items ?? []).reduce((sum, item) => sum + item.price * item.quantity, 0),
+);
+const checkoutCount = computed(() =>
+  (checkoutGroup.value?.items ?? []).reduce((sum, item) => sum + item.quantity, 0),
+);
+</script>
+
+<template>
+  <div class="page">
+    <PageHeader
+      eyebrow="CART"
+      title="购物车"
+      description="按店铺分组存放，同一店铺的商品可以一起结算；下架或售罄的商品需要先移除。"
+    />
+
+    <el-alert v-if="cart.error" type="error" :closable="false" class="cart-error">
+      <template #title>
+        {{ errText(cart.error) }}
+        <el-button link type="primary" @click="retry">重试</el-button>
+      </template>
+    </el-alert>
+
+    <el-empty
+      v-if="!cart.loading && !cart.items.length"
+      description="购物车还是空的，去首页挑点好吃的吧"
+      :image-size="110"
+    >
+      <el-button type="primary" @click="router.push('/')">去逛首页</el-button>
+    </el-empty>
+
+    <section v-for="group in cart.groups" :key="group.merchantId" v-loading="cart.loading" class="card card--pad cart-group">
+      <header class="cart-group__head">
+        <router-link :to="`/merchants/${group.merchantId}`" class="cart-group__shop">
+          {{ group.shopName }}
+        </router-link>
+        <span class="muted">{{ group.items.length }} 种商品</span>
+      </header>
+
+      <div class="cart-row" v-for="item in group.items" :key="item.foodId" :class="{ 'is-unavailable': !item.available }">
+        <router-link :to="`/food/${item.foodId}`" class="cart-row__media">
+          <CoverImage :src="item.coverUrl" :alt="item.name" :seed="item.foodId" />
+        </router-link>
+        <div class="cart-row__main">
+          <router-link :to="`/food/${item.foodId}`" class="cart-row__name ellipsis">{{ item.name }}</router-link>
+          <span v-if="!item.available" class="cart-row__bad">
+            {{ item.unavailableReason ?? '当前不可购买' }}，请移除后结算
+          </span>
+          <span v-else class="muted cart-row__stock">库存 {{ item.stock }}</span>
+        </div>
+        <span class="cart-row__price">{{ money(item.price) }}</span>
+        <el-input-number
+          :model-value="item.quantity"
+          :min="1"
+          :max="Math.max(1, Math.min(item.stock, 99))"
+          :disabled="!item.available"
+          size="small"
+          @update:model-value="changeQuantity(item, $event)"
+        />
+        <strong class="cart-row__subtotal">{{ money(item.price * item.quantity) }}</strong>
+        <el-button
+          :icon="Delete"
+          circle
+          text
+          :aria-label="`移除 ${item.name}`"
+          @click="removeItem(item)"
+        />
+      </div>
+
+      <footer class="cart-group__foot">
+        <span>
+          合计 <strong>{{ money(group.amount) }}</strong>
+        </span>
+        <el-button
+          type="primary"
+          :disabled="cart.hasUnavailable(group.merchantId)"
+          @click="openCheckout(group.merchantId)"
+        >
+          去结算
+        </el-button>
+      </footer>
+    </section>
+
+    <el-dialog v-model="checkoutOpen" :title="`结算 · ${checkoutGroup?.shopName ?? ''}`" width="520px">
+      <div class="checkout-summary">
+        <p v-for="item in checkoutGroup?.items ?? []" :key="item.foodId">
+          <span class="ellipsis">{{ item.name }} × {{ item.quantity }}</span>
+          <span>{{ money(item.price * item.quantity) }}</span>
+        </p>
+        <p class="checkout-summary__total">
+          <span>共 {{ checkoutCount }} 件</span>
+          <strong>{{ money(checkoutAmount) }}</strong>
+        </p>
+      </div>
+
+      <el-form label-position="top">
+        <el-form-item label="取餐方式">
+          <el-radio-group v-model="form.deliveryType">
+            <el-radio-button :value="1">到店自提</el-radio-button>
+            <el-radio-button :value="2">配送到寝</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="form.deliveryType === 2" label="配送地址" required>
+          <el-input v-model="form.address" maxlength="60" placeholder="如：3 栋 502" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input
+            v-model="form.remark"
+            type="textarea"
+            :rows="2"
+            maxlength="100"
+            placeholder="少放辣、不要香菜…（选填）"
+          />
+        </el-form-item>
+      </el-form>
+
+      <template #footer>
+        <el-button @click="checkoutOpen = false">再逛逛</el-button>
+        <el-button type="primary" :loading="submitting" @click="submitCheckout">
+          提交订单 {{ money(checkoutAmount) }}
+        </el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<style scoped>
+.cart-error {
+  margin-bottom: 16px;
+}
+
+.cart-group + .cart-group {
+  margin-top: 16px;
+}
+
+.cart-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.cart-group__shop {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.cart-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 76px 120px 86px 32px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.cart-row.is-unavailable {
+  opacity: 0.62;
+}
+
+.cart-row__media {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.cart-row__media :deep(.cover-image),
+.cart-row__media :deep(.cover-fallback) {
+  width: 100%;
+  height: 100%;
+}
+
+.cart-row__main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cart-row__name {
+  font-weight: 600;
+}
+
+.cart-row__bad {
+  color: var(--red);
+  font-size: 12px;
+}
+
+.cart-row__stock {
+  font-size: 12px;
+}
+
+.cart-row__price {
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.cart-row__subtotal {
+  text-align: right;
+  color: var(--brand-600);
+}
+
+.cart-group__foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  border-top: 1px solid var(--line-soft);
+  padding-top: 14px;
+  margin-top: 4px;
+}
+
+.cart-group__foot strong {
+  color: var(--brand-600);
+  font-size: 18px;
+}
+
+.checkout-summary {
+  background: var(--brand-softer);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.checkout-summary p {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.checkout-summary__total {
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+}
+
+.checkout-summary__total strong {
+  color: var(--brand-600);
+  font-size: 16px;
+}
+
+@media (max-width: 720px) {
+  .cart-row {
+    grid-template-columns: 52px minmax(0, 1fr) 32px;
+    grid-template-areas:
+      'media main del'
+      'media quantity subtotal';
+    row-gap: 8px;
+  }
+
+  .cart-row__media {
+    grid-area: media;
+    width: 52px;
+    height: 52px;
+  }
+
+  .cart-row__main {
+    grid-area: main;
+  }
+
+  .cart-row__price {
+    display: none;
+  }
+
+  .cart-row > .el-input-number {
+    grid-area: quantity;
+  }
+
+  .cart-row__subtotal {
+    grid-area: subtotal;
+  }
+
+  .cart-row > .el-button {
+    grid-area: del;
+  }
+}
+</style>

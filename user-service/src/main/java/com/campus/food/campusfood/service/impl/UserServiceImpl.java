@@ -696,6 +696,48 @@ public class UserServiceImpl implements UserService {
         return toPublicProfileVo(user);
     }
 
+    @Override
+    public PageVO<FeedVO> listPublicFeeds(Long id, Integer page, Integer size) {
+        if (id == null) {
+            throw new BizException("用户 ID 不能为空");
+        }
+        User user = userMapper.selectById(id);
+        if (user == null || (user.getDeleted() != null && user.getDeleted() != 0)) {
+            throw new BizException("用户不存在");
+        }
+        int p = page == null || page < 1 ? 1 : page;
+        int s = size == null || size < 1 ? 10 : Math.min(size, 50);
+        boolean self = id.equals(UserContext.getUserId());
+        // privacyFeed：0 否，1 是；未公开时他人只能拿到空页
+        boolean feedOpen = user.getPrivacyFeed() == null || user.getPrivacyFeed() == 1;
+        int total = 0;
+        List<FeedVO> list = new ArrayList<>();
+        if (self || feedOpen) {
+            if (self) {
+                total = userFeedPostMapper.countByUserId(id);
+                if (total > 0) {
+                    for (UserFeedPost row : userFeedPostMapper.selectPageByUserId(id, (p - 1) * s, s)) {
+                        list.add(toFeedVo(row));
+                    }
+                }
+            } else {
+                List<Long> ids = List.of(id);
+                total = userFeedPostMapper.countPublicByUserIds(ids);
+                if (total > 0) {
+                    for (UserFeedPost row : userFeedPostMapper.selectPublicPageByUserIds(ids, (p - 1) * s, s)) {
+                        list.add(toFeedVo(row));
+                    }
+                }
+            }
+        }
+        PageVO<FeedVO> pageVO = new PageVO<>();
+        pageVO.setTotal(total);
+        pageVO.setSize(s);
+        pageVO.setPage(p);
+        pageVO.setList(list);
+        return pageVO;
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -739,6 +781,11 @@ public class UserServiceImpl implements UserService {
         vo.setSchool(user.getSchool());
         vo.setMajor(user.getMajor());
         vo.setBio(user.getBio());
+        vo.setPrivacyFeed(user.getPrivacyFeed());
+        vo.setGender(user.getGender());
+        vo.setTasteTags(user.getTasteTags());
+        vo.setDislikeIngredients(user.getDislikeIngredients());
+        vo.setCreatedAt(user.getCreatedAt());
         return vo;
     }
 

@@ -9,13 +9,15 @@ import {
   ChatDotRound,
   CopyDocument,
   Shop,
+  ShoppingCart,
   Star,
 } from '@element-plus/icons-vue';
 import { createReview, getFood, listReviews } from '@/api/food';
 import { placeOrder } from '@/api/order';
-import { addFavorite } from '@/api/user';
+import { addFavorite, removeFavorite, favoriteStatus } from '@/api/user';
 import { errText } from '@/api/http';
 import { useAuthStore } from '@/stores/auth';
+import { useCartStore } from '@/stores/cart';
 import { copyText } from '@/lib/clipboard';
 import { formatDateTime, money, splitTags, timeAgo } from '@/lib/format';
 import type { FoodItemVO, FoodReviewVO } from '@/types';
@@ -25,6 +27,7 @@ import StatusTag from '@/components/StatusTag.vue';
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
+const cart = useCartStore();
 
 const foodId = computed(() => Number(route.params.id));
 const food = ref<FoodItemVO>();
@@ -43,6 +46,8 @@ const address = ref('');
 const remark = ref('');
 const ordering = ref(false);
 const favoriteBusy = ref(false);
+const favorited = ref(false);
+const favoriteChecking = ref(false);
 
 const reviewScore = ref(5);
 const reviewContent = ref('');
@@ -60,6 +65,7 @@ async function loadFood() {
     food.value = await getFood(foodId.value);
     quantity.value = 1;
     reviewPage.value = 1;
+    await loadFavorite();
     await loadReviews();
   } catch (err) {
     error.value = err;
@@ -137,6 +143,29 @@ async function submitOrder() {
   }
 }
 
+async function addToCart() {
+  if (!food.value) return;
+  if (!auth.user) {
+    ElMessage.info('登录后才能加入购物车');
+    goLogin();
+    return;
+  }
+  if (food.value.status !== 1) {
+    ElMessage.warning('这道菜已下架');
+    return;
+  }
+  if (food.value.stock <= 0) {
+    ElMessage.warning('今日已售罄');
+    return;
+  }
+  try {
+    const total = await cart.add(food.value.id, quantity.value);
+    ElMessage.success(`已加入购物车，共 ${total} 份`);
+  } catch (error) {
+    ElMessage.error(errText(error));
+  }
+}
+
 async function submitReview() {
   if (!auth.user) {
     ElMessage.info('登录后才能评价');
@@ -167,6 +196,21 @@ async function submitReview() {
   }
 }
 
+async function loadFavorite() {
+  if (!auth.user) {
+    favorited.value = false;
+    return;
+  }
+  favoriteChecking.value = true;
+  try {
+    favorited.value = await favoriteStatus(1, foodId.value);
+  } catch {
+    favorited.value = false;
+  } finally {
+    favoriteChecking.value = false;
+  }
+}
+
 async function favorite() {
   if (!food.value) return;
   if (!auth.user) {
@@ -174,10 +218,17 @@ async function favorite() {
     goLogin();
     return;
   }
+  if (favoriteBusy.value || favoriteChecking.value) return;
   favoriteBusy.value = true;
   try {
-    await addFavorite({ targetId: food.value.id, targetType: 1 });
-    ElMessage.success('已加入收藏');
+    if (favorited.value) {
+      await removeFavorite({ targetId: food.value.id, targetType: 1 });
+      ElMessage.success('已取消收藏');
+    } else {
+      await addFavorite({ targetId: food.value.id, targetType: 1 });
+      ElMessage.success('已加入收藏');
+    }
+    await loadFavorite();
   } catch (err) {
     ElMessage.error(errText(err));
   } finally {
@@ -330,7 +381,7 @@ function invite() {
                 <p class="review-item__content">
                   {{ review.content || '只打了分，没留文字。' }}
                 </p>
-                <el-image v-for="(url,i) in review.images" :key="i" :src="url" :preview-src-list="review.images" :initial-index="i" fit="cover" style="width:72px;height:72px" />
+                <el-image v-for="(url,i) in review.images" :key="i" :src="url" :preview-src-list="review.images" :initial-index="i" preview-teleported fit="cover" style="width:72px;height:72px" />
                 <div class="review-item__foot">
                   <ReviewActions :food-id="foodId" :id="review.id" :count="review.likeCount" @count="review.likeCount = $event" />
                   <span>{{ formatDateTime(review.createdAt) }}</span>
@@ -398,25 +449,38 @@ function invite() {
             <strong>{{ money(total) }}</strong>
           </div>
 
-          <el-button
-            type="primary"
-            size="large"
-            class="order-panel__submit"
-            :loading="ordering"
-            :disabled="food.stock <= 0 || food.status !== 1"
-            @click="submitOrder"
-          >
-            {{ food.stock <= 0 ? '今日售罄' : food.status !== 1 ? '已下架' : '立即下单' }}
-          </el-button>
+          <div class="order-panel__cta">
+            <el-button
+              size="large"
+              class="order-panel__cart"
+              :icon="ShoppingCart"
+              :disabled="food.stock <= 0 || food.status !== 1"
+              @click="addToCart"
+            >
+              加入购物车
+            </el-button>
+            <el-button
+              type="primary"
+              size="large"
+              class="order-panel__submit"
+              :loading="ordering"
+              :disabled="food.stock <= 0 || food.status !== 1"
+              @click="submitOrder"
+            >
+              {{ food.stock <= 0 ? '今日售罄' : food.status !== 1 ? '已下架' : '立即下单' }}
+            </el-button>
+          </div>
 
           <div class="order-panel__actions">
-            <el-button :icon="Star" :loading="favoriteBusy" @click="favorite">收藏</el-button>
+            <el-button :icon="Star" :loading="favoriteBusy || favoriteChecking" @click="favorite">
+              {{ favorited ? '取消收藏' : '收藏' }}
+            </el-button>
             <el-button :icon="CopyDocument" @click="share">分享</el-button>
             <el-button :icon="ChatDotRound" @click="invite">约饭</el-button>
           </div>
 
           <p class="order-panel__tip">
-            MOCK 支付成功后订单直接进入「待接单」，可在「我的订单」里查看商家处理进度。
+            支付成功后订单进入「待接单」，可在「我的订单」查看进度。
           </p>
         </div>
 

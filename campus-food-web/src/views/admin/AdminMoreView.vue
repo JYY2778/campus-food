@@ -79,6 +79,13 @@ async function download() {
     <section class="card card--pad">
       <el-tabs v-model="tab">
         <el-tab-pane label="内容审核" name="audit">
+          <el-alert
+            type="info"
+            :closable="false"
+            show-icon
+            style="margin-bottom: 12px"
+            title="用户评价、回复与动态发布后即时展示，无需等待审核；此处为事后监管，驳回将下架对应内容。"
+          />
           <el-alert v-if="queue.error.value" :title="errText(queue.error.value)" type="error" />
           <el-table
             :data="queue.data.value?.list || []"

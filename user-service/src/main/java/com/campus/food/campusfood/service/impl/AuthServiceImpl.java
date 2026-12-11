@@ -194,6 +194,7 @@ public class AuthServiceImpl implements AuthService {
         LoginVO vo = new LoginVO();
         vo.setId(user.getId());
         vo.setNickname(user.getNickname());
+        vo.setAvatarUrl(user.getAvatarUrl());
         vo.setRoleId(user.getRoleId());
         vo.setToken(jwtUtil.generateToken(user.getId(), user.getRoleId()));
         return vo;

@@ -133,5 +133,7 @@ public interface UserService {
 
     UserPublicVO getPublicProfile(Long id);
 
+    PageVO<FeedVO> listPublicFeeds(Long id, Integer page, Integer size);
+
     List<NoticeVO> listPublishedNotices();
 }

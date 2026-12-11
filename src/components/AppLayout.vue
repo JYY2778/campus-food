@@ -192,7 +192,14 @@ function handleCommand(command: string) {
 
       <div class="sidebar__footer">
         <div v-if="auth.user" class="sidebar-user">
-          <span class="avatar-initial" :style="{ width: '38px', height: '38px', fontSize: '15px' }">
+          <img
+            v-if="auth.user.avatarUrl"
+            class="avatar-photo"
+            :src="auth.user.avatarUrl"
+            alt=""
+            :style="{ width: '38px', height: '38px' }"
+          />
+          <span v-else class="avatar-initial" :style="{ width: '38px', height: '38px', fontSize: '15px' }">
             {{ initial }}
           </span>
           <div class="sidebar-user__meta">
@@ -239,7 +246,14 @@ function handleCommand(command: string) {
         <div class="topbar__right">
           <el-dropdown v-if="auth.user" trigger="click" @command="handleCommand">
             <button type="button" class="topbar-user">
-              <span class="avatar-initial" :style="{ width: '30px', height: '30px', fontSize: '13px' }">
+              <img
+                v-if="auth.user.avatarUrl"
+                class="avatar-photo"
+                :src="auth.user.avatarUrl"
+                alt=""
+                :style="{ width: '30px', height: '30px' }"
+              />
+              <span v-else class="avatar-initial" :style="{ width: '30px', height: '30px', fontSize: '13px' }">
                 {{ initial }}
               </span>
               <span class="topbar-user__name">{{ auth.user.nickname }}</span>
@@ -283,3 +297,13 @@ function handleCommand(command: string) {
     </div>
   </div>
 </template>
+
+<style scoped>
+.avatar-photo {
+  flex: none;
+  display: block;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--brand-soft);
+}
+</style>

@@ -46,6 +46,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '我的订单', requiresAuth: true },
       },
       {
+        path: 'cart',
+        name: 'cart',
+        component: () => import('@/views/CartView.vue'),
+        meta: { title: '购物车', requiresAuth: true },
+      },
+      {
         path: 'orders/:id',
         name: 'order-detail',
         component: () => import('@/views/OrderDetailView.vue'),
