@@ -1,9 +1,12 @@
 package com.campus.food.campusfood.mapper;
 
+import java.util.List;
+
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.campus.food.campusfood.entity.ChatSessionMember;
+import com.campus.food.campusfood.vo.PeerUnreadVO;
 
 /**
  * {@code chat_session_member} Mapper。私聊插入两行（自己、对方），群聊按成员逐个插入。
@@ -39,4 +42,29 @@ public interface ChatSessionMemberMapper {
      * @return 对方用户 ID；没有返回 null
      */
     Long selectPeerUserId(@Param("sessionId") Long sessionId, @Param("userId") Long userId);
+
+    /**
+     * 发信后给除发送者外的成员未读数 +1。
+     *
+     * @return 影响行数
+     */
+    int incrementUnread(@Param("sessionId") Long sessionId,
+            @Param("excludeUserId") Long excludeUserId);
+
+    /**
+     * 进入会话后把自己的未读数清零。
+     *
+     * @return 影响行数
+     */
+    int markRead(@Param("sessionId") Long sessionId, @Param("userId") Long userId);
+
+    /**
+     * 当前用户全部会话的未读总数。
+     */
+    int sumUnread(@Param("userId") Long userId);
+
+    /**
+     * 当前用户有未读的私聊会话，按对方用户聚合（群聊不在此列）。
+     */
+    List<PeerUnreadVO> selectUnreadByPeer(@Param("userId") Long userId);
 }

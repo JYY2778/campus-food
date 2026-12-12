@@ -67,6 +67,30 @@ export async function sendMessage(
   return data;
 }
 
+export async function markSessionRead(sessionId: number): Promise<void> {
+  await http.post(`/social/sessions/${sessionId}/read`);
+}
+
+export async function recallMessage(sessionId: number, msgId: string): Promise<void> {
+  await http.post(`/social/sessions/${sessionId}/messages/${msgId}/recall`);
+}
+
+export async function getUnreadCount(): Promise<number> {
+  const { data } = await http.get<number>('/social/unread-count');
+  return data;
+}
+
+export interface PeerUnreadVO {
+  sessionId: number;
+  peerUserId: number;
+  unreadCount: number;
+}
+
+export async function getUnreadByPeer(): Promise<PeerUnreadVO[]> {
+  const { data } = await http.get<PeerUnreadVO[]>('/social/unread-by-peer');
+  return data;
+}
+
 export async function blockUser(userId: number): Promise<BlockResultVO> {
   const { data } = await http.post<BlockResultVO>('/social/blacklist', { userId });
   return data;

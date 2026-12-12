@@ -432,6 +432,8 @@ CREATE TABLE meal_activity (
   description     VARCHAR(1000) DEFAULT NULL COMMENT '说明',
   signup_deadline DATETIME DEFAULT NULL COMMENT '报名截止',
   status          TINYINT NOT NULL DEFAULT 0 COMMENT '0报名中1已满2进行中3结束4取消',
+  cancel_reason   VARCHAR(255) DEFAULT NULL COMMENT '取消原因（发起人填写）',
+  cancelled_at    DATETIME DEFAULT NULL COMMENT '取消时间',
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
   updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (id),
@@ -758,3 +760,21 @@ CREATE TABLE user_feed_post (
 -- =============================================================================
 -- END
 -- =============================================================================
+
+-- -----------------------------------------------------------------------------
+-- 10. 购物车
+-- -----------------------------------------------------------------------------
+
+DROP TABLE IF EXISTS user_cart;
+
+CREATE TABLE user_cart (
+  id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '购物车项ID',
+  user_id         BIGINT UNSIGNED NOT NULL COMMENT '用户ID',
+  food_id         BIGINT UNSIGNED NOT NULL COMMENT '菜品ID',
+  quantity        INT NOT NULL DEFAULT 1 COMMENT '数量(1-99)',
+  created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_cart_user_food (user_id, food_id),
+  KEY idx_cart_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='购物车项（按用户+菜品唯一）';

@@ -48,7 +48,10 @@
         FROM food_order
         WHERE user_id = #{userId}
         <if test="status != null and status != ''">
-            AND status = #{status}
+            <choose>
+                <when test='status == "ONGOING"'>AND status IN ('PAID', 'ACCEPTED')</when>
+                <otherwise>AND status = #{status}</otherwise>
+            </choose>
         </if>
     </select>
 
@@ -58,7 +61,10 @@
         FROM food_order
         WHERE user_id = #{userId}
         <if test="status != null and status != ''">
-            AND status = #{status}
+            <choose>
+                <when test='status == "ONGOING"'>AND status IN ('PAID', 'ACCEPTED')</when>
+                <otherwise>AND status = #{status}</otherwise>
+            </choose>
         </if>
         ORDER BY created_at DESC
         LIMIT #{offset}, #{size}

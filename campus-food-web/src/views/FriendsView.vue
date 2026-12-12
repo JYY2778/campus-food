@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FriendActivity from '@/components/FriendActivity.vue';
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ChatDotRound, Lock, Plus } from '@element-plus/icons-vue';
@@ -11,6 +11,7 @@ import {
   getBlacklist,
   getFriendRequests,
   getFriends,
+  getUnreadByPeer,
   handleFriendRequest,
   sendFriendRequest,
   unblockUser,
@@ -51,7 +52,28 @@ async function loadAll() {
   } finally {
     loading.value = false;
   }
+  loadPeerUnread();
 }
+
+const peerUnread = ref<Record<number, number>>({});
+
+function loadPeerUnread() {
+  getUnreadByPeer()
+    .then((rows) => {
+      const map: Record<number, number> = {};
+      for (const row of rows) {
+        map[row.peerUserId] = (map[row.peerUserId] ?? 0) + row.unreadCount;
+      }
+      peerUnread.value = map;
+    })
+    .catch(() => {
+      peerUnread.value = {};
+    });
+}
+
+const unreadTotal = computed(() =>
+  Object.values(peerUnread.value).reduce((sum, value) => sum + value, 0),
+);
 
 onMounted(() => void loadAll());
 
@@ -187,7 +209,7 @@ async function submitAdd() {
     </PageHeader>
 
     <el-tabs v-model="tab" class="page-tabs">
-      <el-tab-pane :label="`好友 ${friends.length}`" name="friends">
+      <el-tab-pane :label="`好友 ${friends.length}${unreadTotal ? ' · ' + unreadTotal + ' 条未读' : ''}`" name="friends">
         <div v-loading="loading" class="card person-list">
           <el-empty
             v-if="!loading && !friends.length"
@@ -197,9 +219,16 @@ async function submitAdd() {
           </el-empty>
 
           <div v-for="friend in friends" :key="friend.id" class="person-row">
-            <el-avatar :size="44" :src="friend.avatarUrl || undefined" class="person-row__avatar">
-              {{ friend.nickname.slice(0, 1) }}
-            </el-avatar>
+            <el-badge
+              :value="peerUnread[friend.id] || 0"
+              :hidden="!peerUnread[friend.id]"
+              :max="99"
+              class="person-row__badge"
+            >
+              <el-avatar :size="44" :src="friend.avatarUrl || undefined" class="person-row__avatar">
+                {{ friend.nickname.slice(0, 1) }}
+              </el-avatar>
+            </el-badge>
             <div class="person-row__body">
               <h3><router-link :to="'/people/' + friend.id">{{ friend.nickname }}</router-link></h3>
               <p>用户 ID {{ friend.id }}</p>

@@ -37,6 +37,7 @@ import com.campus.food.campusfood.mapper.FoodOrderMapper;
 import com.campus.food.campusfood.mapper.MerchantMapper;
 import com.campus.food.campusfood.mapper.OrderItemMapper;
 import com.campus.food.campusfood.mapper.PaymentRecordMapper;
+import com.campus.food.campusfood.mapper.UserCartMapper;
 import com.campus.food.campusfood.service.OrderService;
 import com.campus.food.campusfood.vo.OrderDetailVO;
 import com.campus.food.campusfood.vo.OrderItemLineVO;
@@ -88,6 +89,7 @@ public class OrderServiceImpl implements OrderService {
     private final PaymentRecordMapper paymentRecordMapper;
     private final FoodItemMapper foodItemMapper;
     private final MerchantMapper merchantMapper;
+    private final UserCartMapper userCartMapper;
     private final StringRedisTemplate stringRedisTemplate;
 
     /**
@@ -96,6 +98,7 @@ public class OrderServiceImpl implements OrderService {
      * @param paymentRecordMapper 支付记录
      * @param foodItemMapper      菜品（扣库存）
      * @param merchantMapper      店铺营业状态
+     * @param userCartMapper      下单后清空已结算的购物车项
      * @param stringRedisTemplate 幂等令牌
      */
     @Autowired
@@ -105,6 +108,7 @@ public class OrderServiceImpl implements OrderService {
             FoodItemMapper foodItemMapper,
             MerchantMapper merchantMapper,
             MarketingCampaignMapper campaignMapper,
+            UserCartMapper userCartMapper,
             StringRedisTemplate stringRedisTemplate) {
         this.campaignMapper = campaignMapper;
         this.foodOrderMapper = foodOrderMapper;
@@ -112,6 +116,7 @@ public class OrderServiceImpl implements OrderService {
         this.paymentRecordMapper = paymentRecordMapper;
         this.foodItemMapper = foodItemMapper;
         this.merchantMapper = merchantMapper;
+        this.userCartMapper = userCartMapper;
         this.stringRedisTemplate = stringRedisTemplate;
     }
 
@@ -195,6 +200,9 @@ public class OrderServiceImpl implements OrderService {
         pay.setPaidAt(now);
         paymentRecordMapper.insert(pay);
 
+        // 下单成功后移除已结算的购物车项（购物车可能为空，删除无副作用）
+        userCartMapper.deleteByFoodIds(userId, new ArrayList<>(merged.keySet()));
+
         OrderPlaceVO vo = new OrderPlaceVO();
         vo.setOrderId(order.getId());
         vo.setOrderNo(orderNo);
@@ -234,7 +242,10 @@ public class OrderServiceImpl implements OrderService {
     @Override
     public PageVO<OrderSummaryVO> listMyOrders(String status, Integer page, Integer size) {
         Long userId = requireStudentUser("只有学生可以查看自己的订单");
-        String st = normalizeStatus(status);
+        // 学生端把 待接单+已接单 合并为「进行中」筛选
+        String st = "ONGOING".equalsIgnoreCase(status == null ? "" : status.trim())
+                ? "ONGOING"
+                : normalizeStatus(status);
         int p = (page == null || page < 1) ? DEFAULT_PAGE : page;
         int s = (size == null || size < 1) ? DEFAULT_SIZE : Math.min(size, MAX_PAGE_SIZE);
         int total = foodOrderMapper.countByUserId(userId, st);

@@ -74,6 +74,18 @@ public interface MealActivityMapper {
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
     /**
+     * 取消活动：状态置 4，并记录原因与取消时间。
+     *
+     * @param id          活动 ID
+     * @param reason      取消原因，可空
+     * @param cancelledAt 取消时间
+     * @return 影响行数
+     */
+    int cancel(@Param("id") Long id,
+               @Param("reason") String reason,
+               @Param("cancelledAt") java.time.LocalDateTime cancelledAt);
+
+    /**
      * 报名占一个名额：人数 +1，满员则把状态写成已满。
      *
      * <p>WHERE 限定 {@code status=0} 且未满，并发时报名只有一行能成功。

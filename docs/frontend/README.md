@@ -115,6 +115,8 @@ export default defineConfig({
 `GET /social/feeds`（好友动态：只含好友公开动态，自己的走 `/user/feeds`；`page` 默认 1、`size` 默认 10，上限 50）  
 `POST /social/sessions`（`sessionType` 1 私聊 / 2 群聊）  
 `GET/POST /social/sessions/{id}/messages`  
+`POST /social/sessions/{id}/messages/{msgId}/recall`（2 分钟内撤回自己的消息）  
+`POST /social/sessions/{id}/read`（已读清零）　`GET /social/unread-count`　`GET /social/unread-by-peer`  
 `POST /social/blacklist`　`DELETE /social/blacklist/{userId}`　`GET /social/blacklist`
 
 群聊仍用 `POST /social/sessions`，`memberIds` 是除自己以外的成员：
@@ -146,7 +148,7 @@ export default defineConfig({
 `POST .../join` `.../quit` `.../cancel` `.../feedback`  
 `GET .../members`　`DELETE .../members/{userId}`　`GET .../feedback`
 
-列表、详情可不登录；报名、发起要登录。
+列表、详情可不登录；报名、发起要登录。已取消的活动详情仍可打开（只读，带 `cancelReason`/`cancelledAt`）。
 
 ### 商家（第 6 章）
 
