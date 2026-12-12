@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch, type Component as VueComponent } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch, type Component as VueComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {
@@ -23,6 +23,7 @@ import {
 import { ROLE, ROLE_LABEL, homeForRole } from '@/lib/session';
 import { useAuthStore } from '@/stores/auth';
 import { useCartStore } from '@/stores/cart';
+import { getUnreadCount } from '@/api/social';
 
 interface NavItem {
   to: string;
@@ -114,6 +115,45 @@ const route = useRoute();
 const drawerOpen = ref(false);
 const keyword = ref('');
 
+/* 好友与聊天未读角标：登录后每 25 秒刷新，进入会话后由事件立即刷新 */
+const unread = ref(0);
+let unreadTimer: number | undefined;
+
+async function refreshUnread() {
+  if (!auth.user) {
+    unread.value = 0;
+    return;
+  }
+  try {
+    unread.value = await getUnreadCount();
+  } catch {
+    /* 未读角标失败不打扰用户 */
+  }
+}
+
+watch(
+  () => auth.user?.id,
+  (userId) => {
+    if (unreadTimer) {
+      window.clearInterval(unreadTimer);
+      unreadTimer = undefined;
+    }
+    if (userId == null) {
+      unread.value = 0;
+      return;
+    }
+    void refreshUnread();
+    unreadTimer = window.setInterval(() => void refreshUnread(), 25000);
+  },
+  { immediate: true },
+);
+
+onMounted(() => window.addEventListener('campus:chat-read', refreshUnread));
+onUnmounted(() => {
+  window.removeEventListener('campus:chat-read', refreshUnread);
+  if (unreadTimer) window.clearInterval(unreadTimer);
+});
+
 const navSections = computed<NavSection[]>(() => {
   const sections: NavSection[] = [DISCOVER];
   if (!auth.user) return sections;
@@ -193,6 +233,9 @@ function handleCommand(command: string) {
             <span>{{ item.label }}</span>
             <span v-if="item.to === '/cart' && cart.count" class="nav-badge">
               {{ cart.count > 99 ? '99+' : cart.count }}
+            </span>
+            <span v-if="item.to === '/friends' && unread" class="nav-badge">
+              {{ unread > 99 ? '99+' : unread }}
             </span>
           </router-link>
         </div>

@@ -23,9 +23,15 @@ public class ChatMessageVO {
 
     private String fromNickname;
 
+    /** 发送者头像；自己的消息不回填，前端用登录态头像 */
+    private String fromAvatarUrl;
+
     private String msgType;
 
     private String content;
+
+    /** 是否已撤回；撤回后 content 为空，前端渲染占位 */
+    private Boolean recalled;
 
     private LocalDateTime createdAt;
 }

@@ -43,4 +43,10 @@ public class ChatMessage {
 
     /** 发送时间，对应 MySQL chat_message_index.created_at */
     private LocalDateTime createdAt;
+
+    /** 是否已撤回；软撤回保留文档，避免上滑游标失效 */
+    private Boolean recalled;
+
+    /** 撤回时间 */
+    private LocalDateTime recalledAt;
 }

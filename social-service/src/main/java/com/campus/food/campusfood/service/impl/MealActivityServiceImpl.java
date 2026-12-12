@@ -234,11 +234,8 @@ public class MealActivityServiceImpl implements MealActivityService {
      */
     @Override
     public MealActivityVO getDetail(Long activityId) {
-        MealActivity row = loadVisible(activityId);
+        MealActivity row = loadExisting(activityId);
         refreshIfDue(row);
-        if (row.getStatus() != null && row.getStatus() == STATUS_CANCELLED) {
-            throw new BizException("活动不存在或已取消");
-        }
         Long curId = UserContext.getUserId();
         Map<Long, String> nickCache = new HashMap<>();
         MealActivityVO vo = toListVo(row, curId, nickCache);
@@ -246,6 +243,8 @@ public class MealActivityServiceImpl implements MealActivityService {
         vo.setRelatedFoodId(row.getRelatedFoodId());
         vo.setRelatedMerchantId(row.getRelatedMerchantId());
         vo.setRelatedFoodName(loadFoodName(row.getRelatedFoodId()));
+        vo.setCancelReason(row.getCancelReason());
+        vo.setCancelledAt(row.getCancelledAt());
 
         List<MealActivityMemberVO> members = new ArrayList<>();
         Map<Long, UserInfo> userCache = new HashMap<>();
@@ -353,7 +352,8 @@ public class MealActivityServiceImpl implements MealActivityService {
     @Override
     public List<MealActivityMemberVO> listMembers(Long activityId) {
         Long curId = requireCurUserId();
-        MealActivity row = loadVisible(activityId);
+        // 已取消也允许发起人查看只读名单；增删仍由各自接口拦截
+        MealActivity row = loadExisting(activityId);
         refreshIfDue(row);
         if (!row.getCreatorId().equals(curId)) {
             throw new BizException("只有发起人可以管理名单");
@@ -379,6 +379,9 @@ public class MealActivityServiceImpl implements MealActivityService {
         refreshIfDue(row);
         if (!row.getCreatorId().equals(curId)) {
             throw new BizException("只有发起人可以管理名单");
+        }
+        if (row.getStatus() != null && row.getStatus() == STATUS_CANCELLED) {
+            throw new BizException("活动已取消，无法调整名单");
         }
         if (row.getStatus() != null && row.getStatus() >= STATUS_ENDED) {
             throw new BizException("活动已结束，无法调整名单");
@@ -427,17 +430,25 @@ public class MealActivityServiceImpl implements MealActivityService {
         if (!row.getCreatorId().equals(curId)) {
             throw new BizException("只有发起人可以取消活动");
         }
+        if (row.getStatus() != null && row.getStatus() == STATUS_CANCELLED) {
+            throw new BizException("活动已取消，无需重复取消");
+        }
         if (row.getStatus() != null && row.getStatus() >= STATUS_ENDED) {
             throw new BizException("活动已结束，无需取消");
         }
+        String reason = null;
         if (dto != null) {
             optionalLength(dto.getReason(), REASON_MAX, "取消原因不能超过 255 字");
+            reason = blankToNull(dto.getReason());
         }
-        mealActivityMapper.updateStatus(row.getId(), STATUS_CANCELLED);
+        LocalDateTime cancelledAt = LocalDateTime.now();
+        mealActivityMapper.cancel(row.getId(), reason, cancelledAt);
 
         MealCancelResultVO vo = new MealCancelResultVO();
         vo.setActivityId(row.getId());
         vo.setStatus(STATUS_CANCELLED);
+        vo.setCancelReason(reason);
+        vo.setCancelledAt(cancelledAt);
         return vo;
     }
 
@@ -544,6 +555,18 @@ public class MealActivityServiceImpl implements MealActivityService {
         MealActivity row = mealActivityMapper.selectById(activityId);
         if (row == null) {
             throw new BizException("活动不存在或已取消");
+        }
+        return row;
+    }
+
+    /** 活动必须存在；已取消也返回，供只读详情与名单展示。 */
+    private MealActivity loadExisting(Long activityId) {
+        if (activityId == null) {
+            throw new BizException("活动不存在");
+        }
+        MealActivity row = mealActivityMapper.selectById(activityId);
+        if (row == null) {
+            throw new BizException("活动不存在");
         }
         return row;
     }

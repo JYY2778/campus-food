@@ -6,7 +6,8 @@
     <sql id="Base_Column_List">
         id, creator_id, title, meet_time, meet_place, food_type,
         related_food_id, related_merchant_id, max_members, current_members,
-        description, signup_deadline, status, created_at, updated_at
+        description, signup_deadline, status, cancel_reason, cancelled_at,
+        created_at, updated_at
     </sql>
 
     <sql id="Filter_Where">
@@ -69,6 +70,14 @@
     <update id="updateStatus">
         UPDATE meal_activity
         SET status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <update id="cancel">
+        UPDATE meal_activity
+        SET status = 4,
+            cancel_reason = #{reason},
+            cancelled_at = #{cancelledAt}
         WHERE id = #{id}
     </update>
 

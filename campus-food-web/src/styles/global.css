@@ -2812,6 +2812,11 @@ ul {
   overflow: hidden;
 }
 
+.person-row__badge {
+  flex: none;
+  display: inline-flex;
+}
+
 .person-row__body {
   min-width: 0;
   flex: 1;
@@ -2964,6 +2969,44 @@ ul {
   max-width: 240px;
   border-radius: 10px;
   display: block;
+}
+
+.bubble-row__avatar.avatar-photo {
+  display: block;
+  object-fit: cover;
+  background: var(--brand-soft);
+}
+
+.bubble--recalled {
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--ink-3);
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.bubble-row.is-mine .bubble--recalled {
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.bubble-recall {
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: 11px;
+  padding: 0 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.bubble-row:hover .bubble-recall {
+  opacity: 1;
+}
+
+.bubble-recall:hover {
+  color: var(--brand);
 }
 
 .chat-composer {

@@ -56,6 +56,12 @@ public class MealActivity {
      */
     private Integer status;
 
+    /** 取消原因，发起人取消时填写，可空 */
+    private String cancelReason;
+
+    /** 取消时间 */
+    private LocalDateTime cancelledAt;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { ArrowLeft, Refresh } from '@element-plus/icons-vue';
-import { getMessages, sendMessage } from '@/api/social';
+import { getMessages, markSessionRead, recallMessage, sendMessage } from '@/api/social';
 import { errText } from '@/api/http';
 import { useAuthStore } from '@/stores/auth';
 import { formatMonthDayTime } from '@/lib/format';
@@ -43,12 +43,55 @@ function scrollToBottom() {
   });
 }
 
+/** 会话可见即视为已读；成功后通知侧栏刷新未读角标 */
+function markReadSilently() {
+  markSessionRead(sessionId.value)
+    .then(() => window.dispatchEvent(new CustomEvent('campus:chat-read')))
+    .catch(() => {
+      /* 已读上报失败不影响聊天 */
+    });
+}
+
+function isMine(message: ChatMessageVO) {
+  return message.fromUserId === auth.user?.id;
+}
+
+function avatarOf(message: ChatMessageVO) {
+  return isMine(message) ? auth.user?.avatarUrl ?? null : message.fromAvatarUrl ?? null;
+}
+
+function initialOf(message: ChatMessageVO) {
+  const name = isMine(message) ? auth.user?.nickname ?? '我' : message.fromNickname || '同学';
+  return name.slice(0, 1);
+}
+
+const RECALL_WINDOW_MS = 2 * 60 * 1000;
+
+function canRecall(message: ChatMessageVO) {
+  if (!isMine(message) || message.recalled) return false;
+  return Date.now() - new Date(message.createdAt).getTime() < RECALL_WINDOW_MS;
+}
+
+async function recall(message: ChatMessageVO) {
+  try {
+    await recallMessage(sessionId.value, message.msgId);
+    const index = messages.value.findIndex((row) => row.msgId === message.msgId);
+    if (index >= 0) {
+      messages.value.splice(index, 1, { ...messages.value[index], recalled: true, content: '' });
+    }
+    ElMessage.success('已撤回');
+  } catch (err) {
+    ElMessage.error(errText(err));
+  }
+}
+
 async function loadLatest(silent = false) {
   if (!silent) loading.value = true;
   try {
     const data = await getMessages(sessionId.value, { size: 30 });
     messages.value = sortAsc(data.list ?? []);
     hasMore.value = Boolean(data.hasMore);
+    markReadSilently();
     if (!silent) scrollToBottom();
   } catch (err) {
     if (!silent) ElMessage.error(errText(err));
@@ -92,6 +135,7 @@ async function send() {
     });
     messages.value = [...messages.value, message];
     draft.value = '';
+    markReadSilently();
     scrollToBottom();
   } catch (err) {
     ElMessage.error(errText(err));
@@ -155,19 +199,29 @@ onBeforeUnmount(() => {
           v-for="message in messages"
           :key="message.msgId"
           class="bubble-row"
-          :class="{ 'is-mine': message.fromUserId === auth.user?.id }"
+          :class="{ 'is-mine': isMine(message) }"
         >
-          <span class="bubble-row__avatar avatar-initial">
-            {{ (message.fromNickname || '同学').slice(0, 1) }}
-          </span>
+          <img
+            v-if="avatarOf(message)"
+            class="bubble-row__avatar avatar-photo"
+            :src="avatarOf(message) ?? undefined"
+            alt=""
+          />
+          <span v-else class="bubble-row__avatar avatar-initial">{{ initialOf(message) }}</span>
           <div class="bubble-group">
             <span class="bubble-meta">
               {{ message.fromNickname }} · {{ formatMonthDayTime(message.createdAt) }}
             </span>
-            <div v-if="message.msgType === 'IMAGE'" class="bubble bubble--image">
+            <div v-if="message.recalled" class="bubble bubble--recalled">
+              {{ isMine(message) ? '你' : message.fromNickname }} 撤回了一条消息
+            </div>
+            <div v-else-if="message.msgType === 'IMAGE'" class="bubble bubble--image">
               <img :src="message.content" alt="图片消息" />
             </div>
             <div v-else class="bubble">{{ message.content }}</div>
+            <button v-if="canRecall(message)" type="button" class="bubble-recall" @click="recall(message)">
+              撤回
+            </button>
           </div>
         </div>
       </div>

@@ -432,6 +432,8 @@ CREATE TABLE meal_activity (
   description     VARCHAR(1000) DEFAULT NULL COMMENT '说明',
   signup_deadline DATETIME DEFAULT NULL COMMENT '报名截止',
   status          TINYINT NOT NULL DEFAULT 0 COMMENT '0报名中1已满2进行中3结束4取消',
+  cancel_reason   VARCHAR(255) DEFAULT NULL COMMENT '取消原因（发起人填写）',
+  cancelled_at    DATETIME DEFAULT NULL COMMENT '取消时间',
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
   updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (id),
