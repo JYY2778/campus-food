@@ -39,8 +39,8 @@ export async function acceptOrder(orderId: number): Promise<void> {
   await http.post(`/order/merchant/orders/${orderId}/accept`);
 }
 
-export async function cancelOrder(orderId: number): Promise<void> {
-  await http.post(`/order/merchant/orders/${orderId}/cancel`);
+export async function cancelOrder(orderId: number, reason?: string): Promise<void> {
+  await http.post(`/order/merchant/orders/${orderId}/cancel`, reason ? { reason } : undefined);
 }
 
 export async function completeOrder(orderId: number): Promise<void> {

@@ -74,6 +74,14 @@ public interface MealActivityMapper {
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
     /**
+     * 到点批量结束：报名中/已满/进行中且 meet_time 已到的活动统一置为已结束。
+     *
+     * @param now 当前时间
+     * @return 影响行数
+     */
+    int expireDue(@Param("now") java.time.LocalDateTime now);
+
+    /**
      * 取消活动：状态置 4，并记录原因与取消时间。
      *
      * @param id          活动 ID

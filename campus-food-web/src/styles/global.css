@@ -1323,12 +1323,32 @@ ul {
   grid-auto-columns: minmax(250px, 280px);
   gap: 14px;
   overflow-x: auto;
-  padding: 2px 2px 12px;
+  padding: 2px 2px 16px;
   scroll-snap-type: x proximity;
+  scrollbar-width: auto;
+  scrollbar-color: #e58a60 #f7ece3;
 }
 
 .recommend-row::-webkit-scrollbar {
-  height: 6px;
+  height: 14px;
+}
+
+.recommend-row::-webkit-scrollbar-track {
+  background: #f7ece3;
+  border-radius: 999px;
+}
+
+.recommend-row::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #f2aa86, #e8622f);
+  border: 2px solid #f7ece3;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.recommend-row::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(90deg, #ec996f, #d55222);
+  border: 2px solid #f7ece3;
+  background-clip: padding-box;
 }
 
 .rec-card {
@@ -2277,6 +2297,10 @@ ul {
   min-width: 0;
 }
 
+.review-avatar {
+  flex: none;
+}
+
 .review-item__head {
   display: flex;
   align-items: center;
@@ -2969,6 +2993,14 @@ ul {
   max-width: 240px;
   border-radius: 10px;
   display: block;
+}
+
+.bubble--image .bubble-image {
+  display: block;
+  max-width: 240px;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: zoom-in;
 }
 
 .bubble-row__avatar.avatar-photo {

@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.campus.food.campusfood.dto.CancelOrderDTO;
 import com.campus.food.campusfood.dto.PlaceOrderDTO;
 import com.campus.food.campusfood.service.OrderService;
 import com.campus.food.campusfood.vo.OrderDetailVO;
@@ -76,8 +77,9 @@ public class OrderController {
 
     // 商家取消订单
     @PostMapping("/merchant/orders/{orderId}/cancel")
-    public void cancelOrder(@PathVariable("orderId") Long orderId) {
-        orderService.cancelOrder(orderId);
+    public void cancelOrder(@PathVariable("orderId") Long orderId,
+            @RequestBody(required = false) CancelOrderDTO dto) {
+        orderService.cancelOrder(orderId, dto == null ? null : dto.getReason());
     }
 
     // 商家完成订单

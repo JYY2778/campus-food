@@ -8,6 +8,7 @@ import { errText } from '@/api/http';
 import { useAuthStore } from '@/stores/auth';
 import { formatMonthDayTime } from '@/lib/format';
 import type { ChatMessageVO } from '@/types';
+import ImageUpload from '@/components/ImageUpload.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -28,6 +29,7 @@ const hasMore = ref(false);
 const loadedOlder = ref(false);
 const draft = ref('');
 const scrollRef = ref<HTMLElement>();
+const brokenAvatars = ref<Record<string, boolean>>({});
 let timer: number | undefined;
 
 function sortAsc(list: ChatMessageVO[]): ChatMessageVO[] {
@@ -144,6 +146,25 @@ async function send() {
   }
 }
 
+async function sendImage(url: string) {
+  if (!url || sending.value) return;
+  sending.value = true;
+  try {
+    const message = await sendMessage(sessionId.value, {
+      msgType: 'IMAGE',
+      content: url,
+      clientMsgId: clientMsgId(),
+    });
+    messages.value = [...messages.value, message];
+    markReadSilently();
+    scrollToBottom();
+  } catch (err) {
+    ElMessage.error(errText(err));
+  } finally {
+    sending.value = false;
+  }
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
@@ -202,10 +223,11 @@ onBeforeUnmount(() => {
           :class="{ 'is-mine': isMine(message) }"
         >
           <img
-            v-if="avatarOf(message)"
+            v-if="avatarOf(message) && !brokenAvatars[message.msgId]"
             class="bubble-row__avatar avatar-photo"
             :src="avatarOf(message) ?? undefined"
             alt=""
+            @error="brokenAvatars[message.msgId] = true"
           />
           <span v-else class="bubble-row__avatar avatar-initial">{{ initialOf(message) }}</span>
           <div class="bubble-group">
@@ -216,7 +238,14 @@ onBeforeUnmount(() => {
               {{ isMine(message) ? '你' : message.fromNickname }} 撤回了一条消息
             </div>
             <div v-else-if="message.msgType === 'IMAGE'" class="bubble bubble--image">
-              <img :src="message.content" alt="图片消息" />
+              <el-image
+                :src="message.content"
+                :preview-src-list="[message.content]"
+                preview-teleported
+                fit="cover"
+                class="bubble-image"
+                alt="图片消息"
+              />
             </div>
             <div v-else class="bubble">{{ message.content }}</div>
             <button v-if="canRecall(message)" type="button" class="bubble-recall" @click="recall(message)">
@@ -233,10 +262,23 @@ onBeforeUnmount(() => {
           placeholder="说点什么…（Enter 发送，Shift + Enter 换行）"
           @keydown="onKeydown"
         />
-        <el-button type="primary" :loading="sending" :disabled="!draft.trim()" @click="send">
-          发送
-        </el-button>
+        <div class="chat-composer__actions">
+          <ImageUpload biz-type="CHAT" @uploaded="sendImage" />
+          <el-button type="primary" :loading="sending" :disabled="!draft.trim()" @click="send">
+            发送
+          </el-button>
+        </div>
       </div>
     </div>
   </div>
 </template>
+
+<style scoped>
+.chat-composer__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex: none;
+}
+</style>

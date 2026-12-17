@@ -12,6 +12,7 @@ import com.campus.food.campusfood.common.UserContext;
 import com.campus.food.campusfood.dto.CreateReplyDTO;
 import com.campus.food.campusfood.dto.MerchantFoodSaveDTO;
 import com.campus.food.campusfood.entity.FoodItem;
+import com.campus.food.campusfood.entity.ContentAudit;
 import com.campus.food.campusfood.entity.Merchant;
 import com.campus.food.campusfood.entity.ReviewImage;
 import com.campus.food.campusfood.entity.ReviewReply;
@@ -20,6 +21,7 @@ import com.campus.food.campusfood.enums.MerchantAuditStatus;
 import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.mapper.FoodItemMapper;
 import com.campus.food.campusfood.mapper.FoodReviewMapper;
+import com.campus.food.campusfood.mapper.ContentAuditMapper;
 import com.campus.food.campusfood.mapper.MerchantMapper;
 import com.campus.food.campusfood.mapper.ReviewImageMapper;
 import com.campus.food.campusfood.mapper.ReviewReplyMapper;
@@ -61,6 +63,9 @@ public class MerchantFoodServiceImpl implements MerchantFoodService {
 
     @Autowired
     private ReviewReplyMapper reviewReplyMapper;
+
+    @Autowired
+    private ContentAuditMapper contentAuditMapper;
 
     @Autowired
     private ReviewImageMapper reviewImageMapper;
@@ -175,7 +180,7 @@ public class MerchantFoodServiceImpl implements MerchantFoodService {
         int total = foodItemMapper.countByOwnerUserId(curUserId, merchantId, status, categoryId);
         List<FoodItemVO> list = total == 0
                 ? List.of()
-                : foodItemMapper.selectByOwnerUserId(curUserId, merchantId, status, categoryId, (p - 1) * s, s);
+                : foodItemMapper.selectByOwnerUserId(curUserId, merchantId, status, categoryId, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
 
         PageVO<FoodItemVO> vo = new PageVO<>();
         vo.setTotal(total);
@@ -262,7 +267,7 @@ public class MerchantFoodServiceImpl implements MerchantFoodService {
         int total = foodReviewMapper.countVisibleByFoodId(foodId);
         List<FoodReviewVO> list = total == 0
                 ? List.of()
-                : foodReviewMapper.selectVisibleByFoodId(foodId, (p - 1) * s, s);
+                : foodReviewMapper.selectVisibleByFoodId(foodId, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
 
         PageVO<FoodReviewVO> vo = new PageVO<>();
         vo.setTotal(total);
@@ -315,6 +320,16 @@ public class MerchantFoodServiceImpl implements MerchantFoodService {
             reply.setAuditStatus(AUDIT_PASS);
             reply.setCreatedAt(now);
             reviewReplyMapper.insert(reply);
+
+            ContentAudit replyTicket = new ContentAudit();
+            replyTicket.setContentType("REPLY");
+            replyTicket.setContentId(reply.getId());
+            replyTicket.setSubmitUid(curUserId);
+            replyTicket.setTitle("商家回复");
+            replyTicket.setSnapshot(content);
+            replyTicket.setStatus(0);
+            replyTicket.setCreatedAt(now);
+            contentAuditMapper.insert(replyTicket);
         }
 
         review.setMerchantReply(content);

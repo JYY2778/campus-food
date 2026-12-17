@@ -56,4 +56,13 @@
           AND m.unread_count &gt; 0
     </select>
 
+    <update id="clearUnreadBetween">
+        UPDATE chat_session_member m
+        INNER JOIN chat_session s ON s.id = m.session_id AND s.session_type = 1
+        INNER JOIN chat_session_member p ON p.session_id = m.session_id AND p.user_id &lt;&gt; m.user_id
+        SET m.unread_count = 0
+        WHERE (m.user_id = #{userId} AND p.user_id = #{peerId})
+           OR (m.user_id = #{peerId} AND p.user_id = #{userId})
+    </update>
+
 </mapper>

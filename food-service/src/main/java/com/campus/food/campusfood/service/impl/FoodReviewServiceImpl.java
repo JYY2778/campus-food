@@ -4,6 +4,7 @@ import com.campus.food.campusfood.common.UserContext;
 import com.campus.food.campusfood.dto.CreateReplyDTO;
 import com.campus.food.campusfood.dto.CreateReviewDTO;
 import com.campus.food.campusfood.entity.FoodReview;
+import com.campus.food.campusfood.entity.ContentAudit;
 import com.campus.food.campusfood.entity.ReviewImage;
 import com.campus.food.campusfood.entity.ReviewLike;
 import com.campus.food.campusfood.entity.ReviewReply;
@@ -11,6 +12,7 @@ import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.feign.UserFeignClient;
 import com.campus.food.campusfood.feign.UserInfo;
 import com.campus.food.campusfood.mapper.FoodItemMapper;
+import com.campus.food.campusfood.mapper.ContentAuditMapper;
 import com.campus.food.campusfood.mapper.FoodReviewMapper;
 import com.campus.food.campusfood.mapper.ReviewImageMapper;
 import com.campus.food.campusfood.mapper.ReviewLikeMapper;
@@ -76,6 +78,9 @@ public class FoodReviewServiceImpl implements FoodReviewService {
     @Autowired
     private ReviewReplyMapper reviewReplyMapper;
 
+    @Autowired
+    private ContentAuditMapper contentAuditMapper;
+
     /** {@inheritDoc} */
     @Override
     public PageVO<FoodReviewVO> listByFoodId(Long foodId, Integer page, Integer size) {
@@ -87,7 +92,7 @@ public class FoodReviewServiceImpl implements FoodReviewService {
         int total = foodReviewMapper.countVisibleByFoodId(foodId);
         List<FoodReviewVO> list = total == 0
                 ? List.of()
-                : foodReviewMapper.selectVisibleByFoodId(foodId, (p - 1) * s, s);
+                : foodReviewMapper.selectVisibleByFoodId(foodId, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
         fillImages(list);
 
         PageVO<FoodReviewVO> vo = new PageVO<>();
@@ -124,8 +129,20 @@ public class FoodReviewServiceImpl implements FoodReviewService {
         review.setLikeCount(0);
         review.setAuditStatus(AUDIT_PASS);
         review.setStatus(STATUS_SHOW);
+        LocalDateTime now = LocalDateTime.now();
+        review.setCreatedAt(now);
 
         foodReviewMapper.insert(review);
+        // 发布即展示，同时生成事后审核工单，管理员驳回时可同步隐藏该评价。
+        ContentAudit reviewTicket = new ContentAudit();
+        reviewTicket.setContentType("REVIEW");
+        reviewTicket.setContentId(review.getId());
+        reviewTicket.setSubmitUid(userId);
+        reviewTicket.setTitle(food.getName() + "评价");
+        reviewTicket.setSnapshot(content == null ? "（仅评分）" : content);
+        reviewTicket.setStatus(0);
+        reviewTicket.setCreatedAt(now);
+        contentAuditMapper.insert(reviewTicket);
 
         List<String> images = validateImages(dto.getImages());
         insertImages(review.getId(), images);
@@ -138,6 +155,7 @@ public class FoodReviewServiceImpl implements FoodReviewService {
         vo.setId(review.getId());
         vo.setUserId(userId);
         vo.setNickname(user != null ? user.getNickname() : null);
+        vo.setAvatarUrl(user != null ? user.getAvatarUrl() : null);
         vo.setFoodId(foodId);
         vo.setScore(review.getScore());
         vo.setContent(review.getContent());
@@ -220,6 +238,16 @@ public class FoodReviewServiceImpl implements FoodReviewService {
         reply.setAuditStatus(AUDIT_PASS);
         reply.setCreatedAt(LocalDateTime.now());
         reviewReplyMapper.insert(reply);
+
+        ContentAudit replyTicket = new ContentAudit();
+        replyTicket.setContentType("REPLY");
+        replyTicket.setContentId(reply.getId());
+        replyTicket.setSubmitUid(userId);
+        replyTicket.setTitle("评价回复");
+        replyTicket.setSnapshot(reply.getContent());
+        replyTicket.setStatus(0);
+        replyTicket.setCreatedAt(reply.getCreatedAt());
+        contentAuditMapper.insert(replyTicket);
 
         UserInfo user = userFeignClient.getUserInfo(userId);
         ReviewReplyVO vo = new ReviewReplyVO();

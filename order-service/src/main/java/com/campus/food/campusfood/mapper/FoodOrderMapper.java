@@ -1,5 +1,6 @@
 package com.campus.food.campusfood.mapper;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -41,6 +42,34 @@ public interface FoodOrderMapper {
     int updateStatus(FoodOrder row);
 
     /**
+     * 仅当订单仍为待接单（PAID）时原子取消，并写入取消原因和时间。
+     *
+     * @param id          订单 ID
+     * @param reason      取消原因，可为 null
+     * @param cancelledAt 取消时间
+     * @return 影响行数；并发下已被处理则为 0
+     */
+    int cancelIfPaid(@Param("id") Long id,
+                     @Param("reason") String reason,
+                     @Param("cancelledAt") LocalDateTime cancelledAt);
+
+    /**
+     * 统计某用户某活动下仍有效的订单数（PAID/ACCEPTED/COMPLETED）。
+     *
+     * @param campaignId 活动 ID
+     * @param userId     用户 ID
+     * @return 有效订单数
+     */
+    int countActiveCampaignOrders(@Param("campaignId") Long campaignId,
+                                  @Param("userId") Long userId);
+
+    /** 仅当订单仍为待接单时原子接单。 */
+    int acceptIfPaid(@Param("id") Long id, @Param("acceptedAt") LocalDateTime acceptedAt);
+
+    /** 仅当订单仍为已接单时原子完成。 */
+    int completeIfAccepted(@Param("id") Long id, @Param("completedAt") LocalDateTime completedAt);
+
+    /**
      * 统计用户订单数。
      *
      * @param userId 用户 ID
@@ -72,6 +101,9 @@ public interface FoodOrderMapper {
      */
     int countByMerchantId(@Param("merchantId") Long merchantId, @Param("status") String status);
 
+    /** 统计当前店主名下全部店铺的订单数。 */
+    int countByMerchantIds(@Param("merchantIds") List<Long> merchantIds, @Param("status") String status);
+
     /**
      * 分页查商家订单。
      *
@@ -85,4 +117,10 @@ public interface FoodOrderMapper {
                                        @Param("status") String status,
                                        @Param("offset") int offset,
                                        @Param("size") int size);
+
+    /** 分页查询当前店主名下全部店铺的订单。 */
+    List<FoodOrder> selectByMerchantIds(@Param("merchantIds") List<Long> merchantIds,
+                                        @Param("status") String status,
+                                        @Param("offset") int offset,
+                                        @Param("size") int size);
 }

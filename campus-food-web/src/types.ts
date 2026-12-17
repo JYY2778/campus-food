@@ -191,6 +191,7 @@ export interface FoodReviewVO {
   id: number;
   userId: number;
   nickname: string;
+  avatarUrl?: string | null;
   foodId: number;
   score: number;
   content: string | null;

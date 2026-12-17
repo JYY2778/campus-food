@@ -223,7 +223,8 @@
 
     <update id="restoreStock">
         UPDATE food_item
-        SET stock = stock + #{qty}
+        SET stock = stock + #{qty},
+            sales_count = GREATEST(CAST(sales_count AS SIGNED) - #{qty}, 0)
         WHERE id = #{id}
           AND deleted = 0
     </update>

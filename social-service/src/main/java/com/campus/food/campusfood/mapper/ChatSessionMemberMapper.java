@@ -67,4 +67,13 @@ public interface ChatSessionMemberMapper {
      * 当前用户有未读的私聊会话，按对方用户聚合（群聊不在此列）。
      */
     List<PeerUnreadVO> selectUnreadByPeer(@Param("userId") Long userId);
+
+    /**
+     * 删除好友/拉黑时，清空双方在该私聊会话中的未读数，避免残留无法处理的未读角标。
+     *
+     * @param userId 当前用户
+     * @param peerId 对方用户
+     * @return 影响行数
+     */
+    int clearUnreadBetween(@Param("userId") Long userId, @Param("peerId") Long peerId);
 }

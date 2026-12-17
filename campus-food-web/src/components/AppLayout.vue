@@ -114,6 +114,14 @@ const route = useRoute();
 
 const drawerOpen = ref(false);
 const keyword = ref('');
+const avatarFailed = ref(false);
+
+watch(
+  () => auth.user?.avatarUrl,
+  () => {
+    avatarFailed.value = false;
+  },
+);
 
 /* 好友与聊天未读角标：登录后每 25 秒刷新，进入会话后由事件立即刷新 */
 const unread = ref(0);
@@ -244,11 +252,12 @@ function handleCommand(command: string) {
       <div class="sidebar__footer">
         <div v-if="auth.user" class="sidebar-user">
           <img
-            v-if="auth.user.avatarUrl"
+            v-if="auth.user.avatarUrl && !avatarFailed"
             class="avatar-photo"
             :src="auth.user.avatarUrl"
             alt=""
             :style="{ width: '38px', height: '38px' }"
+            @error="avatarFailed = true"
           />
           <span v-else class="avatar-initial" :style="{ width: '38px', height: '38px', fontSize: '15px' }">
             {{ initial }}
@@ -298,11 +307,12 @@ function handleCommand(command: string) {
           <el-dropdown v-if="auth.user" trigger="click" @command="handleCommand">
             <button type="button" class="topbar-user">
               <img
-                v-if="auth.user.avatarUrl"
+                v-if="auth.user.avatarUrl && !avatarFailed"
                 class="avatar-photo"
                 :src="auth.user.avatarUrl"
                 alt=""
                 :style="{ width: '30px', height: '30px' }"
+                @error="avatarFailed = true"
               />
               <span v-else class="avatar-initial" :style="{ width: '30px', height: '30px', fontSize: '13px' }">
                 {{ initial }}

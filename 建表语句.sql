@@ -752,6 +752,7 @@ CREATE TABLE user_feed_post (
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
   privacy     TINYINT NOT NULL DEFAULT 1 COMMENT '隐私:0仅自己可见1公开',
   like_count  INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '点赞数',
+  audit_status TINYINT NOT NULL DEFAULT 1 COMMENT '审核状态:0待审1通过2不通过',
   PRIMARY KEY (id),
   KEY idx_feed_user_time (user_id, created_at),
   KEY idx_feed_food (food_id)

@@ -20,15 +20,13 @@ import com.campus.food.campusfood.vo.CartItemRowVO;
 import com.campus.food.campusfood.vo.CartItemVO;
 
 /**
- * 购物车业务实现。菜品与店铺状态每次实时读取，不缓存快照。
+ * 购物车业务实现。所有登录角色均可使用；菜品与店铺状态每次实时读取，不缓存快照。
  *
  * @author yang
  * @since 2026-12-10
  */
 @Service
 public class CartServiceImpl implements CartService {
-
-    private static final int ROLE_USER = 1;
 
     private static final int MERCHANT_AUDIT_PASS = 1;
     private static final int MERCHANT_OPEN = 1;
@@ -55,7 +53,7 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public List<CartItemVO> listMyCart() {
-        Long userId = requireStudentUser("只有学生可以使用购物车");
+        Long userId = requireLoginUser();
         List<CartItemVO> list = new ArrayList<>();
         for (CartItemRowVO row : userCartMapper.selectByUserId(userId)) {
             CartItemVO vo = toVo(row);
@@ -70,7 +68,7 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public CartItemVO addItem(Long foodId, Integer quantity) {
-        Long userId = requireStudentUser("只有学生可以使用购物车");
+        Long userId = requireLoginUser();
         int addQty = quantity == null ? 1 : quantity;
         if (addQty < 1 || addQty > MAX_QTY) {
             throw new BizException("数量须在 1–99 之间");
@@ -91,7 +89,7 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public CartItemVO updateQuantity(Long foodId, Integer quantity) {
-        Long userId = requireStudentUser("只有学生可以使用购物车");
+        Long userId = requireLoginUser();
         if (quantity == null || quantity < 1 || quantity > MAX_QTY) {
             throw new BizException("数量须在 1–99 之间");
         }
@@ -106,7 +104,7 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public void removeItem(Long foodId) {
-        Long userId = requireStudentUser("只有学生可以使用购物车");
+        Long userId = requireLoginUser();
         if (foodId == null) {
             throw new BizException("foodId 不能为空");
         }
@@ -115,7 +113,7 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public void clear(Long merchantId) {
-        Long userId = requireStudentUser("只有学生可以使用购物车");
+        Long userId = requireLoginUser();
         if (merchantId == null) {
             userCartMapper.deleteAll(userId);
         } else {
@@ -125,7 +123,7 @@ public class CartServiceImpl implements CartService {
 
     @Override
     public int count() {
-        Long userId = requireStudentUser("只有学生可以使用购物车");
+        Long userId = requireLoginUser();
         return userCartMapper.sumQuantity(userId);
     }
 
@@ -188,14 +186,10 @@ public class CartServiceImpl implements CartService {
         return vo;
     }
 
-    private Long requireStudentUser(String message) {
+    private Long requireLoginUser() {
         Long curId = UserContext.getUserId();
         if (curId == null) {
             throw new BizException("请先登录");
-        }
-        Integer roleId = UserContext.getRoleId();
-        if (roleId == null || roleId != ROLE_USER) {
-            throw new BizException(message);
         }
         return curId;
     }

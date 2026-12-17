@@ -11,6 +11,7 @@ import {
 } from '@/api/community';
 import { errText } from '@/api/http';
 import { useAsyncData } from '@/lib/useAsyncData';
+import { money } from '@/lib/format';
 import PageHeader from '@/components/PageHeader.vue';
 
 const { data, error, loading, reload } = useAsyncData(myCampaigns);
@@ -88,6 +89,10 @@ function buildRuleJson(): string | null {
   if (form.campaignType === 'FULL_REDUCE') {
     if (!(rule.threshold > 0 && rule.reduce > 0)) {
       ElMessage.warning('满减金额须为正数');
+      return null;
+    }
+    if (rule.reduce >= rule.threshold) {
+      ElMessage.warning('减免金额须小于门槛金额');
       return null;
     }
     return JSON.stringify({ threshold: rule.threshold, reduce: rule.reduce });
@@ -199,7 +204,8 @@ async function offline(item: Campaign) {
         <p v-if="ruleText(item)" class="rule-line">{{ ruleText(item) }}</p>
         <p>
           {{ item.startAt.replace('T', ' ') }} 至 {{ item.endAt.replace('T', ' ') }} · 参与
-          {{ item.participantCnt }} 人 · {{ item.orderCnt }} 单
+          {{ item.participantCnt }} 人 · 带动 {{ item.orderCnt }} 单 · 销售额
+          {{ money(item.salesAmount) }}
         </p>
         <template v-if="item.status < 2"
           ><el-button :disabled="busy" @click="edit(item)">编辑</el-button

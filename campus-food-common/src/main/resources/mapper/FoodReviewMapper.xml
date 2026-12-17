@@ -6,10 +6,10 @@
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO food_review (
             user_id, food_id, merchant_id, order_id, score, content,
-            like_count, audit_status, status
+            like_count, audit_status, status, created_at
         ) VALUES (
             #{userId}, #{foodId}, #{merchantId}, #{orderId}, #{score}, #{content},
-            #{likeCount}, #{auditStatus}, #{status}
+            #{likeCount}, #{auditStatus}, #{status}, #{createdAt}
         )
     </insert>
 
@@ -26,6 +26,7 @@
             r.id,
             r.user_id AS userId,
             u.nickname,
+            u.avatar_url AS avatarUrl,
             r.food_id AS foodId,
             r.score,
             r.content,
@@ -52,6 +53,7 @@
             r.id,
             r.user_id AS userId,
             u.nickname,
+            u.avatar_url AS avatarUrl,
             r.food_id AS foodId,
             r.score,
             r.content,
@@ -67,6 +69,12 @@
     <update id="incrementLikeCount">
         UPDATE food_review
         SET like_count = GREATEST(CAST(like_count AS SIGNED) + #{delta}, 0)
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateAuditStatus">
+        UPDATE food_review
+        SET audit_status = #{auditStatus}
         WHERE id = #{id}
     </update>
 

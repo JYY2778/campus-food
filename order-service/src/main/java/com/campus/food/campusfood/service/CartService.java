@@ -5,7 +5,7 @@ import java.util.List;
 import com.campus.food.campusfood.vo.CartItemVO;
 
 /**
- * 购物车业务：加购、改量、移除、清空与计数。仅学生角色。
+ * 购物车业务：加购、改量、移除、清空与计数。所有登录角色均可使用。
  *
  * @author yang
  * @since 2026-12-10

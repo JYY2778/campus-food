@@ -161,7 +161,7 @@ export default defineConfig({
 
 ### 订单（第 7 章）
 
-购物车：`GET /order/cart`　`GET /order/cart/count`　`POST /order/cart`（body `foodId` `quantity`）　`PUT /order/cart/{foodId}`（body `quantity`）　`DELETE /order/cart/{foodId}`　`DELETE /order/cart?merchantId=`（不带参数清空全部）。仅学生可用。
+购物车：`GET /order/cart`　`GET /order/cart/count`　`POST /order/cart`（body `foodId` `quantity`）　`PUT /order/cart/{foodId}`（body `quantity`）　`DELETE /order/cart/{foodId}`　`DELETE /order/cart?merchantId=`（不带参数清空全部）。所有登录角色均可用；商家、管理员同时保留各自工作台/管理后台入口。
 
 下单（第 7.1 节）：`POST /order/orders`（body 用 `items`，模拟支付后直接 `PAID`）。下单成功后服务端自动清掉对应的购物车项。  
 `GET /order/orders`　`GET /order/orders/{orderId}`  

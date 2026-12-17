@@ -8,6 +8,7 @@ import com.campus.food.campusfood.dto.ReminderDTO;
 import com.campus.food.campusfood.dto.UpdateProfileDTO;
 import com.campus.food.campusfood.dto.UserStatusUpdateDTO;
 import com.campus.food.campusfood.entity.FoodItem;
+import com.campus.food.campusfood.entity.ContentAudit;
 import com.campus.food.campusfood.entity.Merchant;
 import com.campus.food.campusfood.entity.PlatformNotice;
 import com.campus.food.campusfood.entity.User;
@@ -18,6 +19,7 @@ import com.campus.food.campusfood.entity.UserReminder;
 import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.feign.UserInfo;
 import com.campus.food.campusfood.mapper.FoodItemMapper;
+import com.campus.food.campusfood.mapper.ContentAuditMapper;
 import com.campus.food.campusfood.mapper.MerchantMapper;
 import com.campus.food.campusfood.mapper.PlatformNoticeMapper;
 import com.campus.food.campusfood.mapper.UserFavoriteMapper;
@@ -40,6 +42,7 @@ import com.campus.food.campusfood.vo.UserProfileVO;
 import com.campus.food.campusfood.vo.UserPublicVO;
 
 import java.util.ArrayList;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -115,6 +118,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private PlatformNoticeMapper platformNoticeMapper;
+
+    @Autowired
+    private ContentAuditMapper contentAuditMapper;
 
     /**
      * {@inheritDoc}
@@ -328,7 +334,7 @@ public class UserServiceImpl implements UserService {
         int total = userMapper.countByAdminFilter(keyword, status);
         List<UserListVO> list = total == 0
                 ? List.of()
-                : userMapper.selectPageByAdminFilter(keyword, status, (p - 1) * s, s);
+                : userMapper.selectPageByAdminFilter(keyword, status, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
         PageVO<UserListVO> pageVO = new PageVO<>();
         pageVO.setTotal(total);
         pageVO.setPage(p);
@@ -359,7 +365,7 @@ public class UserServiceImpl implements UserService {
         int total = userFavoriteMapper.countByUser(userId, targetType);
         List<FavoritiesVO> list = total == 0
                 ? List.of()
-                : userFavoriteMapper.selectPageByUser(userId, targetType, (p - 1) * s, s);
+                : userFavoriteMapper.selectPageByUser(userId, targetType, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
         PageVO<FavoritiesVO> pageVO = new PageVO<>();
         pageVO.setTotal(total);
         pageVO.setSize(s);
@@ -564,7 +570,7 @@ public class UserServiceImpl implements UserService {
         int total = userFeedPostMapper.countByUserId(userId);
         List<FeedVO> list = new ArrayList<>();
         if (total > 0) {
-            for (UserFeedPost row : userFeedPostMapper.selectPageByUserId(userId, (p - 1) * s, s)) {
+            for (UserFeedPost row : userFeedPostMapper.selectPageByUserId(userId, com.campus.food.campusfood.util.PageUtils.offset(p, s), s)) {
                 list.add(toFeedVo(row));
             }
         }
@@ -660,6 +666,15 @@ public class UserServiceImpl implements UserService {
         if (rows <= 0) {
             throw new BizException("发布动态失败");
         }
+        ContentAudit feedTicket = new ContentAudit();
+        feedTicket.setContentType("FEED");
+        feedTicket.setContentId(row.getId());
+        feedTicket.setSubmitUid(userId);
+        feedTicket.setTitle("用户动态");
+        feedTicket.setSnapshot(row.getContent());
+        feedTicket.setStatus(0);
+        feedTicket.setCreatedAt(LocalDateTime.now());
+        contentAuditMapper.insert(feedTicket);
         return new FeedPublishVO(row.getId(), 0);
     }
 
@@ -716,7 +731,7 @@ public class UserServiceImpl implements UserService {
             if (self) {
                 total = userFeedPostMapper.countByUserId(id);
                 if (total > 0) {
-                    for (UserFeedPost row : userFeedPostMapper.selectPageByUserId(id, (p - 1) * s, s)) {
+                    for (UserFeedPost row : userFeedPostMapper.selectPageByUserId(id, com.campus.food.campusfood.util.PageUtils.offset(p, s), s)) {
                         list.add(toFeedVo(row));
                     }
                 }
@@ -724,7 +739,7 @@ public class UserServiceImpl implements UserService {
                 List<Long> ids = List.of(id);
                 total = userFeedPostMapper.countPublicByUserIds(ids);
                 if (total > 0) {
-                    for (UserFeedPost row : userFeedPostMapper.selectPublicPageByUserIds(ids, (p - 1) * s, s)) {
+                    for (UserFeedPost row : userFeedPostMapper.selectPublicPageByUserIds(ids, com.campus.food.campusfood.util.PageUtils.offset(p, s), s)) {
                         list.add(toFeedVo(row));
                     }
                 }

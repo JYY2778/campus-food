@@ -73,6 +73,14 @@
         WHERE id = #{id}
     </update>
 
+    <update id="expireDue">
+        UPDATE meal_activity
+        SET status = 3
+        WHERE status IN (0, 1, 2)
+          AND meet_time IS NOT NULL
+          AND meet_time &lt;= #{now}
+    </update>
+
     <update id="cancel">
         UPDATE meal_activity
         SET status = 4,
@@ -81,14 +89,17 @@
         WHERE id = #{id}
     </update>
 
-    <!-- SET 里用原值：current_members + 1 >= max_members 表示这次报完刚好满 -->
+    <!--
+      MySQL 单表 UPDATE 的 SET 从左到右求值，status 必须先于 current_members 赋值，
+      这样 CASE 读到的是报名前的旧人数：本次报名后刚好达到上限才置为已满。
+    -->
     <update id="tryIncrementMembers">
         UPDATE meal_activity
-        SET current_members = current_members + 1,
-            status = CASE
+        SET status = CASE
                 WHEN current_members + 1 &gt;= max_members THEN 1
                 ELSE status
-            END
+            END,
+            current_members = current_members + 1
         WHERE id = #{id}
           AND status = 0
           AND current_members &lt; max_members
@@ -96,11 +107,11 @@
 
     <update id="decrementMembers">
         UPDATE meal_activity
-        SET current_members = current_members - 1,
-            status = CASE
+        SET status = CASE
                 WHEN status = 1 AND current_members - 1 &lt; max_members THEN 0
                 ELSE status
-            END
+            END,
+            current_members = current_members - 1
         WHERE id = #{id}
           AND current_members &gt; 1
     </update>

@@ -277,6 +277,8 @@ loadRelation();
               :src="image"
               :alt="`动态图片 ${index + 1}`"
               :seed="`${feed.feedId}-${index}`"
+              :preview-src-list="feed.images"
+              :preview-index="index"
             />
           </div>
           <div class="feed-item__foot">

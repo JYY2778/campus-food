@@ -86,7 +86,7 @@ public class MerchantFoodController {
      * @throws BizException 未登录、美食不存在或无权操作时
      */
     @PutMapping("/update/{id}")
-    public void update(@Valid @PathVariable Long id, @RequestBody MerchantFoodSaveDTO dto) {
+    public void update(@PathVariable Long id, @Valid @RequestBody MerchantFoodSaveDTO dto) {
         merchantFoodService.updateById(id, dto);
     }
 

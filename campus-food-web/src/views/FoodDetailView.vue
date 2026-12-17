@@ -355,7 +355,7 @@ function invite() {
             />
             <div>
               <ImageUpload v-if="reviewImages.length < 9" biz-type="REVIEW" @uploaded="reviewImages.push($event)" />
-              <div v-for="(url,i) in reviewImages" :key="url"><el-image :src="url" fit="cover" style="width:64px;height:64px"/><el-button link @click="reviewImages.splice(i,1)">移除</el-button></div>
+              <div v-for="(url,i) in reviewImages" :key="url"><el-image :src="url" :preview-src-list="reviewImages" :initial-index="i" preview-teleported fit="cover" style="width:64px;height:64px"/><el-button link @click="reviewImages.splice(i,1)">移除</el-button></div>
             </div>
             <el-button type="primary" :loading="reviewSubmitting" @click="submitReview">
               发布评价
@@ -369,9 +369,9 @@ function invite() {
           <div v-loading="reviewsLoading" class="review-list">
             <div v-if="!reviews.length" class="review-empty">还没有人评价，来当第一个吧。</div>
             <article v-for="review in reviews" :key="review.id" class="review-item">
-              <span class="avatar-initial" style="width: 38px; height: 38px; font-size: 14px">
+              <el-avatar :size="38" :src="review.avatarUrl || undefined" class="review-avatar">
                 {{ review.nickname.slice(0, 1) }}
-              </span>
+              </el-avatar>
               <div class="review-item__body">
                 <div class="review-item__head">
                   <span class="review-item__name">{{ review.nickname }}</span>

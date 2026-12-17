@@ -84,7 +84,7 @@ async function download() {
             :closable="false"
             show-icon
             style="margin-bottom: 12px"
-            title="用户评价、回复与动态发布后即时展示，无需等待审核；此处为事后监管，驳回将下架对应内容。"
+            title="用户评价、回复与动态发布后即时展示，无需等待审核；此处为事后监管，驳回将隐藏对应内容，改判通过可恢复展示。"
           />
           <el-alert v-if="queue.error.value" :title="errText(queue.error.value)" type="error" />
           <el-table
@@ -104,10 +104,8 @@ async function download() {
             >
             <el-table-column label="操作"
               ><template #default="{ row }"
-                ><template v-if="row.auditStatus === 0"
-                  ><el-button :disabled="busy" @click="decide(row, 1)">通过</el-button
-                  ><el-button :disabled="busy" @click="decide(row, 2)">驳回</el-button></template
-                ></template
+                ><el-button v-if="row.auditStatus !== 1" :disabled="busy" @click="decide(row, 1)">通过</el-button
+                ><el-button v-if="row.auditStatus !== 2" :disabled="busy" @click="decide(row, 2)">驳回</el-button></template
               ></el-table-column
             >
           </el-table>

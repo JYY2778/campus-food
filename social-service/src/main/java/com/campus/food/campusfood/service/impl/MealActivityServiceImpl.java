@@ -142,9 +142,11 @@ public class MealActivityServiceImpl implements MealActivityService {
         int s = (size == null || size < 1) ? DEFAULT_SIZE : Math.min(size, MAX_PAGE_SIZE);
         String type = blankToNull(foodType);
 
+        // 先批量刷新已到点的活动，避免按旧状态筛选出的行随后在响应里变成已结束。
+        mealActivityMapper.expireDue(LocalDateTime.now());
         int total = mealActivityMapper.countByFilter(status, type, creatorId, joinedUserId);
         List<MealActivity> rows = mealActivityMapper.selectByFilter(
-                status, type, creatorId, joinedUserId, (p - 1) * s, s);
+                status, type, creatorId, joinedUserId, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
 
         Map<Long, String> nickCache = new HashMap<>();
         List<MealActivityVO> list = new ArrayList<>();

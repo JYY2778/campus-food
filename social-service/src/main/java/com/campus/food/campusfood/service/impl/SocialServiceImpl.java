@@ -435,6 +435,7 @@ public class SocialServiceImpl implements SocialService {
             throw new BizException("好友ID不能为空");
         }
         friendshipService.deletePair(curId, friendId);
+        chatSessionMemberMapper.clearUnreadBetween(curId, friendId);
     }
 
     /**
@@ -509,7 +510,7 @@ public class SocialServiceImpl implements SocialService {
         if (total > 0) {
             // 同一页作者昵称/头像只查一次；Feign 失败时缓存 null，避免逐条重试
             Map<Long, UserInfo> authorCache = new HashMap<>();
-            for (UserFeedPost row : userFeedPostService.selectPublicPageByUserIds(friendIds, (p - 1) * s, s)) {
+            for (UserFeedPost row : userFeedPostService.selectPublicPageByUserIds(friendIds, com.campus.food.campusfood.util.PageUtils.offset(p, s), s)) {
                 list.add(toFriendFeedVo(row, authorCache));
             }
         }
@@ -776,6 +777,9 @@ public class SocialServiceImpl implements SocialService {
             Long peerId = chatSessionMemberMapper.selectPeerUserId(sessionId, curId);
             if (peerId != null) {
                 assertNotBlocked(curId, peerId, false);
+                if (friendshipMapper.selectByUserIdAndFriendId(curId, peerId) <= 0) {
+                    throw new BizException("你们已不是好友，无法发送消息");
+                }
             }
         }
         if (dto == null || dto.getMsgType() == null || dto.getMsgType().isBlank()) {
@@ -814,8 +818,10 @@ public class SocialServiceImpl implements SocialService {
         chatMessageIndexMapper.insert(index);
         // ③ 刷新会话列表预览
         chatSessionMapper.updateLastMessage(sessionId, previewOf(msgType, content), now);
-        // ④ 对方未读 +1（群聊则其余成员各 +1）
-        chatSessionMemberMapper.incrementUnread(sessionId, curId);
+        // ④ 仅私聊增加对方未读；群聊按接口契约不做未读计数
+        if (Integer.valueOf(SESSION_TYPE_PRIVATE).equals(session.getSessionType())) {
+            chatSessionMemberMapper.incrementUnread(sessionId, curId);
+        }
 
         Map<Long, UserInfo> nickCache = new HashMap<>();
         return toMessageVo(saved, curId, nickCache);
@@ -912,6 +918,7 @@ public class SocialServiceImpl implements SocialService {
         userBlacklistMapper.insert(row);
         // 从好友列表消失；Redis 关注集合由 deletePair 清理
         friendshipService.deletePair(curId, peerId);
+        chatSessionMemberMapper.clearUnreadBetween(curId, peerId);
         BlockResultVO vo = new BlockResultVO();
         vo.setUserId(peerId);
         vo.setBlocked(true);

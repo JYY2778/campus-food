@@ -1,7 +1,6 @@
 import { computed, ref, watch } from 'vue';
 import { defineStore } from 'pinia';
 import { useAuthStore } from '@/stores/auth';
-import { ROLE } from '@/lib/session';
 import {
   addCartItem,
   clearCart,
@@ -22,7 +21,7 @@ export const useCartStore = defineStore('cart', () => {
   let watchedSession: string | null | undefined;
 
   async function refresh() {
-    if (!auth.user || auth.user.roleId !== ROLE.STUDENT) {
+    if (!auth.user) {
       items.value = [];
       loaded.value = true;
       return;
@@ -48,7 +47,7 @@ export const useCartStore = defineStore('cart', () => {
       loaded.value = false;
       error.value = undefined;
       items.value = [];
-      if (session == null || auth.user?.roleId !== ROLE.STUDENT) {
+      if (session == null) {
         loaded.value = true;
         return;
       }

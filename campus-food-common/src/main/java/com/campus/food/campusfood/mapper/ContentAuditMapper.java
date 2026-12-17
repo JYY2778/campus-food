@@ -21,6 +21,14 @@ import java.util.List;
 public interface ContentAuditMapper {
 
     /**
+     * 新建内容审核工单。
+     *
+     * @param row 工单字段
+     * @return 影响行数
+     */
+    int insert(ContentAudit row);
+
+    /**
      * 按条件统计审核单数量。contentType、status 为 null 时不加该条件。
      *
      * @param contentType 内容类型，可为 null

@@ -148,7 +148,7 @@ public class FoodServiceImpl implements FoodService {
         int total = foodItemMapper.countOnShelf(categoryId, area, merchantId, key);
         List<FoodItemVO> list = total == 0
                 ? List.of()
-                : foodItemMapper.selectOnShelf(categoryId, area, merchantId, key, (p - 1) * s, s);
+                : foodItemMapper.selectOnShelf(categoryId, area, merchantId, key, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
 
         PageVO<FoodItemVO> vo = new PageVO<>();
         vo.setTotal(total);

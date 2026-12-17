@@ -17,7 +17,8 @@ const queryKeyword = computed(() =>
 );
 const input = ref(queryKeyword.value);
 const page = ref(1);
-const size = 12;
+// 每页 6 条：当前演示库搜索「面」有 7 条，可完整演示翻页与换词后回到第 1 页。
+const size = 6;
 
 const result = ref<PageVO<FoodItemVO>>();
 const loading = ref(false);
