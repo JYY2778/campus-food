@@ -7,7 +7,7 @@ import com.campus.food.campusfood.vo.OrderSummaryVO;
 import com.campus.food.campusfood.vo.PageVO;
 
 /**
- * 订单：课设 7.6。已实现下单支付、用户查状态。
+ * 用户订单：下单支付、查看自己的订单。
  *
  * @author yang
  * @since 2026-11-05
@@ -40,11 +40,4 @@ public interface OrderService {
      */
     OrderDetailVO getMyOrderDetail(Long orderId);
 
-    PageVO<OrderSummaryVO> listMerchantOrders(String status, Integer page, Integer size);
-
-    void acceptOrder(Long orderId);
-
-    void cancelOrder(Long orderId, String reason);
-
-    void completeOrder(Long orderId);
 }
