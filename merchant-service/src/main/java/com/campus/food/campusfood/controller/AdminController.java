@@ -8,6 +8,7 @@ import com.campus.food.campusfood.dto.NoticeDTO;
 import com.campus.food.campusfood.dto.UserListQueryDTO;
 import com.campus.food.campusfood.dto.UserStatusUpdateDTO;
 import com.campus.food.campusfood.service.AdminService;
+import com.campus.food.campusfood.vo.AdminStatsDashboardVO;
 import com.campus.food.campusfood.vo.ContentAuditVO;
 import com.campus.food.campusfood.vo.NoticeVO;
 import com.campus.food.campusfood.vo.PageVO;
@@ -190,6 +191,20 @@ public class AdminController {
     @GetMapping("/stats/overview")
     public ResponseEntity<StatsOverviewVO> statsOverview() {
         return ResponseEntity.ok(adminService.statsOverview());
+    }
+
+    /**
+     * 平台数据看板：总览、新增/活跃/留存、趋势、商家排行与分类销量。
+     *
+     * @param from 开始日期 yyyy-MM-dd，可省略
+     * @param to   结束日期 yyyy-MM-dd，可省略
+     * @return 数据看板
+     */
+    @GetMapping("/stats/dashboard")
+    public ResponseEntity<AdminStatsDashboardVO> statsDashboard(
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
+        return ResponseEntity.ok(adminService.getStatsDashboard(from, to));
     }
 
     /**

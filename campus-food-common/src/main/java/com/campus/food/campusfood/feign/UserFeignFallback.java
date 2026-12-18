@@ -1,6 +1,8 @@
 package com.campus.food.campusfood.feign;
 
 import com.campus.food.campusfood.dto.UserStatusUpdateDTO;
+import com.campus.food.campusfood.dto.InboxCampaignDTO;
+import com.campus.food.campusfood.dto.InboxCreateDTO;
 import com.campus.food.campusfood.vo.PageVO;
 import com.campus.food.campusfood.vo.UserListVO;
 import com.campus.food.campusfood.vo.UserStatusUpdateVO;
@@ -41,5 +43,18 @@ public class UserFeignFallback implements UserFeignClient {
     public UserStatusUpdateVO setUserStatus(Long id, Long operatorId, UserStatusUpdateDTO dto) {
         log.warn("用户服务不可用，setUserStatus 降级, id={}, operatorId={}", id, operatorId);
         return UserStatusUpdateVO.fail("用户服务不可用");
+    }
+
+    @Override
+    public void createInbox(InboxCreateDTO dto) {
+        log.warn("用户服务不可用，站内信创建已跳过, userId={}",
+                dto == null ? null : dto.getUserId());
+    }
+
+    @Override
+    public void notifyCampaign(InboxCampaignDTO dto) {
+        log.warn("用户服务不可用，活动站内信推送已跳过, merchantId={}, campaignId={}",
+                dto == null ? null : dto.getMerchantId(),
+                dto == null ? null : dto.getCampaignId());
     }
 }

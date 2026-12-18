@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { adminNotices, audit, audits, exportStats, saveNotice, stats, type Audit } from '@/api/community';
+import { adminNotices, audit, audits, saveNotice, type Audit } from '@/api/community';
 import { errText } from '@/api/http';
 import { useAsyncData } from '@/lib/useAsyncData';
 import PageHeader from '@/components/PageHeader.vue';
+import AdminStatsPanel from '@/components/AdminStatsPanel.vue';
 
 const page = ref(1);
 const queue = useAsyncData(() => audits(page.value), [page]);
-const overview = useAsyncData(stats);
 const announcements = useAsyncData(adminNotices);
 const title = ref('');
 const content = ref('');
 const publish = ref(true);
 const busy = ref(false);
-const range = ref<string[]>([]);
 const tab = ref('audit');
 async function decide(item: Audit, status: number) {
   let reason = '';
@@ -49,23 +48,6 @@ async function submitNotice() {
     content.value = '';
     await announcements.reload();
     ElMessage.success('公告已保存');
-  } catch (e) {
-    ElMessage.error(errText(e));
-  } finally {
-    busy.value = false;
-  }
-}
-async function download() {
-  if (!range.value?.length) return;
-  busy.value = true;
-  try {
-    const blob = await exportStats(range.value[0], range.value[1]);
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `平台日统计_${range.value.join('_')}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch (e) {
     ElMessage.error(errText(e));
   } finally {
@@ -142,23 +124,8 @@ async function download() {
             <p>{{ item.content }}</p>
           </article>
         </el-tab-pane>
-        <el-tab-pane label="数据统计" name="stats">
-          <el-alert v-if="overview.error.value" :title="errText(overview.error.value)" type="error" />
-          <el-descriptions v-if="overview.data.value" :column="2" border>
-            <el-descriptions-item label="用户">{{ overview.data.value.userCount }}</el-descriptions-item>
-            <el-descriptions-item label="商家">{{ overview.data.value.merchantCount }}</el-descriptions-item>
-            <el-descriptions-item label="订单">{{ overview.data.value.orderCount }}</el-descriptions-item>
-            <el-descriptions-item label="实付总额">¥{{ overview.data.value.payAmount }}</el-descriptions-item>
-          </el-descriptions>
-          <p>
-            <el-date-picker
-              v-model="range"
-              type="daterange"
-              value-format="YYYY-MM-DD"
-              start-placeholder="开始日期"
-              end-placeholder="结束日期"
-            /><el-button :disabled="!range?.length" :loading="busy" @click="download">导出 CSV</el-button>
-          </p>
+        <el-tab-pane label="数据统计" name="stats" lazy>
+          <AdminStatsPanel />
         </el-tab-pane>
       </el-tabs>
     </section>

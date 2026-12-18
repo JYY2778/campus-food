@@ -26,7 +26,7 @@ npm run dev
 |------|--------|------|------|
 | `eureka-server` | `com.campus.food.eureka.EurekaServerApplication` | **8761** | 注册中心，控制台 `http://localhost:8761` |
 | `user-service` | `com.campus.food.user.UserServiceApplication` | **8081** | 登录、资料、收藏/提醒/动态；`/internal/**` 仅服务间 Feign |
-| `food-service` | `com.campus.food.food.FoodServiceApplication` | **8082** | 美食浏览、评价、推荐（Redis：浏览历史） |
+| `food-service` | `com.campus.food.food.FoodServiceApplication` | **8082** | 美食浏览、评价、推荐（Redis：列表/搜索缓存、浏览历史） |
 | `merchant-service` | `com.campus.food.merchant.MerchantServiceApplication` | **8083** | 商家入驻、菜品、管理端审核 |
 | `social-service` | `com.campus.food.social.SocialServiceApplication` | **8084** | 好友、拉黑、私聊（Mongo）、拼单约饭 |
 | `order-service` | `com.campus.food.order.OrderServiceApplication` | **8085** | 下单支付、用户查单、商家接单/拒单/完成 |
@@ -41,7 +41,7 @@ npm run dev
 ### 1. 环境
 
 - JDK 17  
-- MySQL：库名 `campus_food`，执行根目录 [建表语句.sql](./建表语句.sql) 及 `sql/` 下补丁/种子（按需）  
+- MySQL：库名 `campus_food`，直接执行根目录 [建表语句.sql](./建表语句.sql)（唯一 SQL 文件，已包含建表、演示数据和全部字段/数据补丁）
 - Redis：`localhost:6379`（food 浏览历史；social 好友关系；order 下单幂等。未启动时订单幂等会降级，其它依赖 Redis 的接口可能失败）
 - MongoDB：`mongodb://localhost:27017/campus_food_chat`（私聊消息正文；会话元数据仍在 MySQL）
 
@@ -49,11 +49,11 @@ npm run dev
 
 各服务数据库账号在各自 `application.yml` 中修改（默认各业务服务均指向 `jdbc:mysql://localhost:3306/campus_food`）。
 
-新建演示库按顺序执行根目录建表脚本、整库种子和 `sql/patch_recommend_tags.sql`。已有业务库仅在缺少口味/食材列时迁移；整库种子会清空业务表。
+数据库初始化只需执行根目录 [建表语句.sql](./建表语句.sql) 一次：脚本会重建全部业务表（含索引、角色）、导入完整演示数据，并写入口味/食材标签、延长后的演示活动与首页轮播、`user_feed_post.audit_status` 及登录日志回填数据。另外还内置了 2026-12-12 至 2026-12-18 的管理端看板演示数据（5 名新用户、44 笔订单及对应登录/日统计），重置后管理员数据看板默认近 7 天即可看到完整的趋势与排行。账号密码统一为 `123456`。
 
-已有演示库可在目标库单独执行 `sql/patch_demo_campaign_banner.sql`，将原始满 30 减 5 活动延至 2027-01-20 当日结束，并恢复菜品和店铺首页轮播。
+命令示例：`mysql -uroot -p --default-character-set=utf8mb4 < 建表语句.sql`。
 
-已有演示库还需执行 `sql/patch_feed_audit_status.sql`，为 `user_feed_post` 补充 `audit_status` 列；新建库已包含在根目录建表语句中。
+> 注意：该脚本会先 DROP 再重建 `campus_food` 的全部表，已有数据会被清空；执行前请先备份。不要再单独执行任何 `sql/*.sql` 补丁，项目已只保留这一个 SQL 文件。
 
 ### 注册验证码
 

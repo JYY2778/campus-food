@@ -1,12 +1,15 @@
 package com.campus.food.campusfood.feign;
 
 import com.campus.food.campusfood.dto.UserStatusUpdateDTO;
+import com.campus.food.campusfood.dto.InboxCampaignDTO;
+import com.campus.food.campusfood.dto.InboxCreateDTO;
 import com.campus.food.campusfood.vo.PageVO;
 import com.campus.food.campusfood.vo.UserListVO;
 import com.campus.food.campusfood.vo.UserStatusUpdateVO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -67,4 +70,20 @@ public interface UserFeignClient {
     UserStatusUpdateVO setUserStatus(@PathVariable("id") Long id,
                                      @RequestParam("operatorId") Long operatorId,
                                      @RequestBody UserStatusUpdateDTO dto);
+
+    /**
+     * 给指定用户创建一条站内信（订单服务在状态变化时调用）。
+     *
+     * @param dto 接收人、类型、标题、正文与关联对象
+     */
+    @PostMapping("/inbox")
+    void createInbox(@RequestBody InboxCreateDTO dto);
+
+    /**
+     * 给收藏或关注某店铺的用户群发活动站内信（商家服务在活动创建后调用）。
+     *
+     * @param dto 店铺、活动与文案信息
+     */
+    @PostMapping("/inbox/campaign")
+    void notifyCampaign(@RequestBody InboxCampaignDTO dto);
 }

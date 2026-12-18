@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.food.campusfood.mapper.MerchantOrderStatsMapper">
+
+    <sql id="Valid_Status">
+        o.status IN ('PAID', 'ACCEPTED', 'COMPLETED')
+    </sql>
+
+    <select id="selectSummary" resultType="com.campus.food.campusfood.vo.OrderStatsSummaryVO">
+        SELECT COUNT(*) AS orderCount,
+               COALESCE(SUM(o.pay_amount), 0) AS payAmount
+        FROM food_order o
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND <include refid="Valid_Status"/>
+          AND o.created_at &gt;= #{start}
+          AND o.created_at &lt; #{end}
+    </select>
+
+    <select id="countPending" resultType="java.lang.Long">
+        SELECT COUNT(*)
+        FROM food_order o
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND o.status = 'PAID'
+    </select>
+
+    <select id="selectDaily" resultType="com.campus.food.campusfood.vo.OrderDailyStatVO">
+        SELECT DATE_FORMAT(o.created_at, '%Y-%m-%d') AS statDate,
+               COUNT(*) AS orderCount,
+               COALESCE(SUM(o.pay_amount), 0) AS payAmount
+        FROM food_order o
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND <include refid="Valid_Status"/>
+          AND o.created_at &gt;= #{start}
+          AND o.created_at &lt; #{end}
+        GROUP BY DATE_FORMAT(o.created_at, '%Y-%m-%d')
+        ORDER BY statDate
+    </select>
+
+    <select id="selectByCategory" resultType="com.campus.food.campusfood.vo.OrderCategoryStatVO">
+        SELECT COALESCE(fc.name, '未分类') AS categoryName,
+               COALESCE(SUM(oi.quantity), 0) AS quantity,
+               COALESCE(SUM(oi.amount), 0) AS amount
+        FROM order_item oi
+        INNER JOIN food_order o ON o.id = oi.order_id
+        LEFT JOIN food_item fi ON fi.id = oi.food_id
+        LEFT JOIN food_category fc ON fc.id = fi.category_id
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND <include refid="Valid_Status"/>
+          AND o.created_at &gt;= #{start}
+          AND o.created_at &lt; #{end}
+        GROUP BY fc.name
+        ORDER BY quantity DESC
+    </select>
+
+    <select id="selectTopFoods" resultType="com.campus.food.campusfood.vo.OrderFoodStatVO">
+        SELECT oi.food_name AS foodName,
+               COALESCE(SUM(oi.quantity), 0) AS quantity,
+               COALESCE(SUM(oi.amount), 0) AS amount
+        FROM order_item oi
+        INNER JOIN food_order o ON o.id = oi.order_id
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+          AND <include refid="Valid_Status"/>
+          AND o.created_at &gt;= #{start}
+          AND o.created_at &lt; #{end}
+        GROUP BY oi.food_name
+        ORDER BY quantity DESC, amount DESC
+        LIMIT #{limit}
+    </select>
+
+</mapper>

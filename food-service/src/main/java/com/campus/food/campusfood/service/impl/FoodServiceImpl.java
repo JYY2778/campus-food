@@ -16,10 +16,16 @@ import com.campus.food.campusfood.vo.FoodItemVO;
 import com.campus.food.campusfood.vo.FoodRecommendVO;
 import com.campus.food.campusfood.vo.PageVO;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Comparator;
@@ -30,7 +36,7 @@ import java.time.LocalDateTime;
 /**
  * 美食浏览与推荐实现。
  *
- * <p>列表与搜索实时读取在售菜品；登录用户查看详情时写入浏览历史 List。
+ * <p>列表与搜索先查 Redis 短期缓存，未命中再读在售菜品并回填；登录用户查看详情时写入浏览历史 List。
  * 推荐委托 {@link RecommendService}：协同过滤 + MLP，冷启动回退规则或热门。
  *
  * @author yang
@@ -51,6 +57,18 @@ public class FoodServiceImpl implements FoodService {
     private static final int RECOMMEND_CANDIDATE_CAP = 200;
     /** 单用户浏览历史 List 最大保留条数（含本次写入后 trim 的下标上界） */
     private static final int BROWSE_HISTORY_MAX = 50;
+
+    /** 美食列表缓存前缀；同一组筛选条件分页共享一个 key */
+    private static final String FOOD_LIST_CACHE_PREFIX = "food:cache:list:";
+
+    /** 普通列表缓存时间（热门美食） */
+    private static final Duration LIST_CACHE_TTL = Duration.ofSeconds(60);
+
+    /** 搜索结果缓存时间 */
+    private static final Duration SEARCH_CACHE_TTL = Duration.ofSeconds(30);
+
+    /** 缓存序列化；FoodItemVO 无时间字段，无需注册 JavaTime 模块 */
+    private static final ObjectMapper CACHE_JSON = new ObjectMapper();
 
     @Autowired
     private FoodCategoryMapper foodCategoryMapper;
@@ -145,6 +163,12 @@ public class FoodServiceImpl implements FoodService {
             throw new BizException("搜索关键词不能为空");
         }
 
+        String cacheKey = buildCacheKey(merchantId, categoryId, area, key, p, s);
+        PageVO<FoodItemVO> cached = readCache(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+
         int total = foodItemMapper.countOnShelf(categoryId, area, merchantId, key);
         List<FoodItemVO> list = total == 0
                 ? List.of()
@@ -156,7 +180,51 @@ public class FoodServiceImpl implements FoodService {
         vo.setSize(s);
         vo.setList(list);
 
+        writeCache(cacheKey, vo, key == null ? LIST_CACHE_TTL : SEARCH_CACHE_TTL);
         return vo;
+    }
+
+    /** 为列表/搜索条件生成 Redis key；参数用 URL 编码避免冒号等字符造成键冲突。 */
+    private String buildCacheKey(Long merchantId, Integer categoryId, String area,
+            String keyword, int page, int size) {
+        return FOOD_LIST_CACHE_PREFIX
+                + (merchantId == null ? "-" : merchantId) + ":"
+                + (categoryId == null ? "-" : categoryId) + ":"
+                + encodePart(area) + ":"
+                + encodePart(keyword) + ":"
+                + page + ":" + size;
+    }
+
+    private String encodePart(String value) {
+        return value == null ? "-" : URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    /** 读缓存失败（Redis 不可用/内容损坏）返回 null，由调用方查库。 */
+    private PageVO<FoodItemVO> readCache(String cacheKey) {
+        if (cacheKey == null) {
+            return null;
+        }
+        try {
+            String json = stringRedisTemplate.opsForValue().get(cacheKey);
+            if (json == null || json.isBlank()) {
+                return null;
+            }
+            return CACHE_JSON.readValue(json, new TypeReference<PageVO<FoodItemVO>>() {});
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /** 写缓存失败不影响主流程；短 TTL 负责最终一致。 */
+    private void writeCache(String cacheKey, PageVO<FoodItemVO> value, Duration ttl) {
+        if (cacheKey == null) {
+            return;
+        }
+        try {
+            stringRedisTemplate.opsForValue().set(cacheKey, CACHE_JSON.writeValueAsString(value), ttl);
+        } catch (Exception ignored) {
+            // Redis 不可用时只走数据库
+        }
     }
 
     /**

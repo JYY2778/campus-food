@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.food.campusfood.mapper.SysLoginLogMapper">
+
+    <insert id="insert" parameterType="com.campus.food.campusfood.entity.SysLoginLog"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_login_log (user_id, login_type, ip, user_agent, success, message, created_at)
+        VALUES (#{userId}, #{loginType}, #{ip}, #{userAgent}, #{success}, #{message}, #{createdAt})
+    </insert>
+
+</mapper>

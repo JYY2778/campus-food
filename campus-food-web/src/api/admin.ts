@@ -1,5 +1,11 @@
 import { http } from './http';
-import type { Merchant, MerchantCreateDTO, PageVO, UserListVO } from '@/types';
+import type {
+  AdminStatsDashboardVO,
+  Merchant,
+  MerchantCreateDTO,
+  PageVO,
+  UserListVO,
+} from '@/types';
 
 export async function getPendingMerchants(): Promise<Merchant[]> {
   const { data } = await http.get<Merchant[]>('/admin/merchants/pending');
@@ -30,5 +36,13 @@ export async function listUsers(params: {
   size?: number;
 }): Promise<PageVO<UserListVO>> {
   const { data } = await http.get<PageVO<UserListVO>>('/admin/users', { params });
+  return data;
+}
+
+export async function getStatsDashboard(params: {
+  from?: string;
+  to?: string;
+}): Promise<AdminStatsDashboardVO> {
+  const { data } = await http.get<AdminStatsDashboardVO>('/admin/stats/dashboard', { params });
   return data;
 }

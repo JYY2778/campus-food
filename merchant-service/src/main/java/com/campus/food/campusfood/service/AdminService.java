@@ -9,6 +9,7 @@ import com.campus.food.campusfood.dto.NoticeDTO;
 import com.campus.food.campusfood.dto.UserListQueryDTO;
 import com.campus.food.campusfood.dto.UserStatusUpdateDTO;
 import com.campus.food.campusfood.entity.Merchant;
+import com.campus.food.campusfood.vo.AdminStatsDashboardVO;
 import com.campus.food.campusfood.vo.ContentAuditVO;
 import com.campus.food.campusfood.vo.NoticeVO;
 import com.campus.food.campusfood.vo.PageVO;
@@ -111,6 +112,16 @@ public interface AdminService {
      * @return 总览数据
      */
     StatsOverviewVO statsOverview();
+
+    /**
+     * 平台数据看板：累计总览、区间新增/活跃/留存、趋势、商家排行与分类销量。
+     *
+     * @param from 开始日期 yyyy-MM-dd，可省略；省略时默认最近 7 天
+     * @param to   结束日期 yyyy-MM-dd，可省略；省略时默认今天
+     * @return 数据看板
+     * @throws com.campus.food.campusfood.exception.BizException 日期格式错误、范围倒置或超过 366 天时
+     */
+    AdminStatsDashboardVO getStatsDashboard(String from, String to);
 
     /**
      * 导出平台日统计 CSV。

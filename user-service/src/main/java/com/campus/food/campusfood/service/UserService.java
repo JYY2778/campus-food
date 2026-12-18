@@ -3,6 +3,8 @@ package com.campus.food.campusfood.service;
 import java.util.List;
 
 import com.campus.food.campusfood.dto.AddFavoritiesDTO;
+import com.campus.food.campusfood.dto.InboxCampaignDTO;
+import com.campus.food.campusfood.dto.InboxCreateDTO;
 import com.campus.food.campusfood.dto.AddFeedDTO;
 import com.campus.food.campusfood.dto.DeleteFavoritiesDTO;
 import com.campus.food.campusfood.dto.ReminderDTO;
@@ -136,4 +138,55 @@ public interface UserService {
     PageVO<FeedVO> listPublicFeeds(Long id, Integer page, Integer size);
 
     List<NoticeVO> listPublishedNotices();
+
+    /**
+     * 当前用户的站内信分页列表，按时间倒序。
+     *
+     * @param msgType    SYSTEM / CAMPAIGN / FRIEND / ORDER，可为空
+     * @param unreadOnly 是否只看未读
+     * @param page       页码，从 1 起
+     * @param size       每页条数
+     * @return 分页结果
+     * @throws com.campus.food.campusfood.exception.BizException 未登录时
+     */
+    PageVO<InboxMessageVO> listInbox(String msgType, Boolean unreadOnly, Integer page, Integer size);
+
+    /**
+     * 当前用户的未读站内信数量。
+     *
+     * @return 未读条数
+     * @throws com.campus.food.campusfood.exception.BizException 未登录时
+     */
+    long countUnreadInbox();
+
+    /**
+     * 标记自己的一条站内信已读。
+     *
+     * @param id 站内信 ID
+     * @throws com.campus.food.campusfood.exception.BizException 未登录或 ID 为空时
+     */
+    void markInboxRead(Long id);
+
+    /**
+     * 标记自己的全部站内信已读。
+     *
+     * @throws com.campus.food.campusfood.exception.BizException 未登录时
+     */
+    void markAllInboxRead();
+
+    /**
+     * 服务间创建一条站内信，会按用户提醒开关决定是否落库。
+     *
+     * @param dto 接收人和消息内容
+     * @throws com.campus.food.campusfood.exception.BizException 参数不合法时
+     */
+    void createInbox(InboxCreateDTO dto);
+
+    /**
+     * 服务间推送店铺活动：给收藏菜品/店铺或关注店铺的用户发站内信。
+     *
+     * @param dto 店铺、活动和店铺名
+     * @throws com.campus.food.campusfood.exception.BizException 参数不合法时
+     */
+    void notifyCampaign(InboxCampaignDTO dto);
 }
