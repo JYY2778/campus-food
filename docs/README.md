@@ -41,5 +41,4 @@
 
 | 文件 | 说明 |
 |------|------|
-| [../sql/seed_all.sql](../sql/seed_all.sql) | 演示数据整库重置；执行前先备份，账号密码统一 `123456` |
-| [../sql/patch_feed_columns.sql](../sql/patch_feed_columns.sql) | 补齐 `user_feed_post` 的 `privacy` / `like_count`，可重复执行 |
+| [../建表语句.sql](../建表语句.sql) | 项目唯一 SQL 文件：建表 + 完整演示数据 + 全部字段/数据补丁；执行前先备份（会重建全部表），账号密码统一 `123456` |

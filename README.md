@@ -41,7 +41,7 @@ npm run dev
 ### 1. 环境
 
 - JDK 17  
-- MySQL：库名 `campus_food`，执行根目录 [建表语句.sql](./建表语句.sql) 及 `sql/` 下补丁/种子（按需）  
+- MySQL：库名 `campus_food`，直接执行根目录 [建表语句.sql](./建表语句.sql)（唯一 SQL 文件，已包含建表、演示数据和全部字段/数据补丁）
 - Redis：`localhost:6379`（food 浏览历史；social 好友关系；order 下单幂等。未启动时订单幂等会降级，其它依赖 Redis 的接口可能失败）
 - MongoDB：`mongodb://localhost:27017/campus_food_chat`（私聊消息正文；会话元数据仍在 MySQL）
 
@@ -49,13 +49,11 @@ npm run dev
 
 各服务数据库账号在各自 `application.yml` 中修改（默认各业务服务均指向 `jdbc:mysql://localhost:3306/campus_food`）。
 
-新建演示库按顺序执行根目录建表脚本、整库种子和 `sql/patch_recommend_tags.sql`。已有业务库仅在缺少口味/食材列时迁移；整库种子会清空业务表。
+数据库初始化只需执行根目录 [建表语句.sql](./建表语句.sql) 一次：脚本会重建全部业务表（含索引、角色）、导入完整演示数据，并写入口味/食材标签、延长后的演示活动与首页轮播、`user_feed_post.audit_status` 及登录日志回填数据。账号密码统一为 `123456`。
 
-已有演示库可执行 `sql/patch_login_log_backfill.sql`，用 `sys_user.last_login_at` 回填登录日志，供管理端活跃/留存统计使用。
+命令示例：`mysql -uroot -p --default-character-set=utf8mb4 < 建表语句.sql`。
 
-已有演示库可在目标库单独执行 `sql/patch_demo_campaign_banner.sql`，将原始满 30 减 5 活动延至 2027-01-20 当日结束，并恢复菜品和店铺首页轮播。
-
-已有演示库还需执行 `sql/patch_feed_audit_status.sql`，为 `user_feed_post` 补充 `audit_status` 列；新建库已包含在根目录建表语句中。
+> 注意：该脚本会先 DROP 再重建 `campus_food` 的全部表，已有数据会被清空；执行前请先备份。不要再单独执行任何 `sql/*.sql` 补丁，项目已只保留这一个 SQL 文件。
 
 ### 注册验证码
 
