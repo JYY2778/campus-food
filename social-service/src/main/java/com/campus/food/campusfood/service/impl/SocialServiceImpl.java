@@ -715,6 +715,40 @@ public class SocialServiceImpl implements SocialService {
      * {@inheritDoc}
      *
      * <p>
+     * 私聊的对方 ID 以成员表为准（会话表的 peer_user_id 只记录创建人视角），
+     * 再向 user-service 补昵称与头像；单个用户查不到时降级为「用户」，不影响其它会话。
+     */
+    @Override
+    public List<ChatSessionVO> listMySessions() {
+        Long curId = requireCurUserId();
+        List<ChatSessionVO> sessions = chatSessionMapper.selectMine(curId);
+        for (ChatSessionVO session : sessions) {
+            if (!Integer.valueOf(SESSION_TYPE_PRIVATE).equals(session.getSessionType())) {
+                continue;
+            }
+            Long peerId = chatSessionMemberMapper.selectPeerUserId(session.getSessionId(), curId);
+            session.setPeerUserId(peerId);
+            if (peerId == null) {
+                session.setTitle("用户");
+                continue;
+            }
+            try {
+                UserInfo peer = loadUser(peerId);
+                session.setTitle(peer.getNickname());
+                session.setPeerNickname(peer.getNickname());
+                session.setPeerAvatarUrl(peer.getAvatarUrl());
+            } catch (BizException e) {
+                log.warn("会话对方信息查询失败，已降级, peerId={}", peerId);
+                session.setTitle("用户");
+            }
+        }
+        return sessions;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>
      * {@code beforeMsgId} 为空取最新一页；有值则先按 Mongo {@code _id} 取出该条的
      * {@code createdAt}，再查更早的。{@code hasMore} 等于本页条数是否凑满 {@code size}。
      * 列表时间倒序，{@code msgId} 用 Mongo 主键字符串。

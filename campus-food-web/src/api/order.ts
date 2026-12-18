@@ -1,5 +1,6 @@
 import { http } from './http';
 import type {
+  MerchantOrderStatsVO,
   OrderDetailVO,
   OrderPlaceVO,
   OrderSummaryVO,
@@ -32,6 +33,14 @@ export async function listMerchantOrders(params: {
   size?: number;
 }): Promise<PageVO<OrderSummaryVO>> {
   const { data } = await http.get<PageVO<OrderSummaryVO>>('/order/merchant/orders', { params });
+  return data;
+}
+
+export async function getMerchantOrderStats(params: {
+  from?: string;
+  to?: string;
+}): Promise<MerchantOrderStatsVO> {
+  const { data } = await http.get<MerchantOrderStatsVO>('/order/merchant/orders/stats', { params });
   return data;
 }
 

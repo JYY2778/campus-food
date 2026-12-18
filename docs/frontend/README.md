@@ -69,7 +69,7 @@ export default defineConfig({
 | 端 | 条件 | 主要页面 |
 |----|------|----------|
 | 学生 | `roleId === 1` | 浏览/搜索/详情、推荐、下单、我的订单、评价、好友聊天、拼单、个人中心 |
-| 商家 | `roleId === 2` | 入驻/我的店、菜品上下架、商家订单（接单/拒单/完成） |
+| 商家 | `roleId === 2` | 入驻/我的店、菜品上下架、商家订单（接单/拒单/完成、统计与自动刷新） |
 | 管理 | `roleId === 3` | 审店（待审/通过/驳回）、用户列表、封禁/恢复；公告、统计概览、日报导出 |
 
 注册出来一定是学生。商家要等入驻审核通过后 `roleId` 才会变成 2。
@@ -92,7 +92,7 @@ export default defineConfig({
 
 `GET/PUT /user/profile`  
 `GET/POST/DELETE /user/favorites`  
-`GET/PUT /user/reminders`  
+`GET/PUT /user/reminders`　`GET /user/inbox`　`GET /user/inbox/unread-count`　`PUT /user/inbox/{id}/read`　`PUT /user/inbox/read-all`  
 `GET/POST /user/feeds`　`DELETE /user/feeds/{id}`  
 `POST /user/upload`（multipart：`file` + `bizType`，返回 `url`/`size`，图片地址先传再写进其它接口）  
 `GET /user/{id}/public`（看别人的公开资料；只有昵称、头像、简介、学校、专业、privacyFeed）  
@@ -113,7 +113,7 @@ export default defineConfig({
 `POST /social/sendFriendRequest`　`POST /social/handleFriendRequest`  
 `GET /social/friends`　`GET /social/friend-requests/inbox`　`POST /social/friends/{id}/delete`  
 `GET /social/feeds`（好友动态：只含好友公开动态，自己的走 `/user/feeds`；`page` 默认 1、`size` 默认 10，上限 50）  
-`POST /social/sessions`（`sessionType` 1 私聊 / 2 群聊）  
+`POST /social/sessions`（`sessionType` 1 私聊 / 2 群聊）　`GET /social/sessions`（我的会话列表，群聊页面使用）  
 `GET/POST /social/sessions/{id}/messages`  
 `POST /social/blacklist`　`DELETE /social/blacklist/{userId}`　`GET /social/blacklist`
 
@@ -137,7 +137,7 @@ export default defineConfig({
 }
 ```
 
-私聊返回也带 `memberCount: 2`、`title: null`。群成员不要求是好友；发消息、拉历史仍走 4.7 / 4.8，非成员会 400「无权访问该会话」。群主转让、解散、邀请成员这期都没有。
+私聊返回也带 `memberCount: 2`、`title: null`。群成员不要求是好友；发消息、拉历史仍走 4.7 / 4.8，非成员会 400「无权访问该会话」。群主转让、解散、邀请成员这期都没有；群聊列表用 `GET /social/sessions`。
 
 ### 拼单约饭（第 5 章）
 
@@ -163,7 +163,7 @@ export default defineConfig({
 
 `POST /order/orders`（body 用 `items`，模拟支付后直接 `PAID`）  
 `GET /order/orders`　`GET /order/orders/{orderId}`  
-商家：`GET /order/merchant/orders`  
+商家：`GET /order/merchant/orders`　`GET /order/merchant/orders/stats`  
 `POST /order/merchant/orders/{id}/accept|cancel|complete`（成功空 body）
 
 不要打 `/merchant` 去接单。
@@ -174,7 +174,7 @@ export default defineConfig({
 `GET /admin/users`（`keyword` `status` `page` `size` 均可省略）  
 `PUT /admin/users/{id}/status`（body：`status` 0 封禁 / 1 恢复，封禁时 `reason` 必填）  
 `POST /admin/notices`（发布或存草稿，body：`title` `content` `publishStatus`）　`GET /admin/notices?publishStatus=`  
-要 `roleId === 3`。统计概览为 `GET /admin/stats/overview`，日报 CSV 为 `GET /admin/stats/daily/export?from=YYYY-MM-DD&to=YYYY-MM-DD`。
+要 `roleId === 3`。统计概览为 `GET /admin/stats/overview`、`GET /admin/stats/dashboard`，日报 CSV 为 `GET /admin/stats/daily/export?from=YYYY-MM-DD&to=YYYY-MM-DD`。
 
 ---
 
@@ -201,7 +201,7 @@ export default defineConfig({
 | 美食详情 | `/food/{id}` `/food/{id}/reviews`，登录后可评价、下单 |
 | 下单 | `POST /order/orders` |
 | 我的订单 | `GET /order/orders` `/order/orders/{id}` |
-| 个人中心 | profile、收藏、动态、提醒 |
+| 个人中心 | profile、收藏、动态、提醒、消息中心 |
 | 好友 / 聊天 | 第 4 章全部已实现项 |
 | 拼单 | 第 5 章 |
 | 商家后台 | 第 6、7 章店主接口 |

@@ -26,7 +26,7 @@ npm run dev
 |------|--------|------|------|
 | `eureka-server` | `com.campus.food.eureka.EurekaServerApplication` | **8761** | 注册中心，控制台 `http://localhost:8761` |
 | `user-service` | `com.campus.food.user.UserServiceApplication` | **8081** | 登录、资料、收藏/提醒/动态；`/internal/**` 仅服务间 Feign |
-| `food-service` | `com.campus.food.food.FoodServiceApplication` | **8082** | 美食浏览、评价、推荐（Redis：浏览历史） |
+| `food-service` | `com.campus.food.food.FoodServiceApplication` | **8082** | 美食浏览、评价、推荐（Redis：列表/搜索缓存、浏览历史） |
 | `merchant-service` | `com.campus.food.merchant.MerchantServiceApplication` | **8083** | 商家入驻、菜品、管理端审核 |
 | `social-service` | `com.campus.food.social.SocialServiceApplication` | **8084** | 好友、拉黑、私聊（Mongo）、拼单约饭 |
 | `order-service` | `com.campus.food.order.OrderServiceApplication` | **8085** | 下单支付、用户查单、商家接单/拒单/完成 |
@@ -50,6 +50,8 @@ npm run dev
 各服务数据库账号在各自 `application.yml` 中修改（默认各业务服务均指向 `jdbc:mysql://localhost:3306/campus_food`）。
 
 新建演示库按顺序执行根目录建表脚本、整库种子和 `sql/patch_recommend_tags.sql`。已有业务库仅在缺少口味/食材列时迁移；整库种子会清空业务表。
+
+已有演示库可执行 `sql/patch_login_log_backfill.sql`，用 `sys_user.last_login_at` 回填登录日志，供管理端活跃/留存统计使用。
 
 已有演示库可在目标库单独执行 `sql/patch_demo_campaign_banner.sql`，将原始满 30 减 5 活动延至 2027-01-20 当日结束，并恢复菜品和店铺首页轮播。
 

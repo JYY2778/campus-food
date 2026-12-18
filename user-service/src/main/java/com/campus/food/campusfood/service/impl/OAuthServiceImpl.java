@@ -2,9 +2,11 @@ package com.campus.food.campusfood.service.impl;
 
 import com.campus.food.campusfood.dto.OAuthCallbackDTO;
 import com.campus.food.campusfood.entity.SysUserOauth;
+import com.campus.food.campusfood.entity.SysLoginLog;
 import com.campus.food.campusfood.entity.User;
 import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.mapper.SysUserOauthMapper;
+import com.campus.food.campusfood.mapper.SysLoginLogMapper;
 import com.campus.food.campusfood.mapper.UserMapper;
 import com.campus.food.campusfood.service.OAuthService;
 import com.campus.food.campusfood.util.JwtUtil;
@@ -56,6 +58,9 @@ public class OAuthServiceImpl implements OAuthService {
 
     @Autowired
     private SysUserOauthMapper sysUserOauthMapper;
+
+    @Autowired
+    private SysLoginLogMapper sysLoginLogMapper;
 
     @Autowired
     private BCryptPasswordEncoder encoder;
@@ -130,12 +135,32 @@ public class OAuthServiceImpl implements OAuthService {
     private LoginVO issueLogin(User user) {
         LocalDateTime now = LocalDateTime.now();
         sysUserMapper.updateLastLoginAt(user.getId(), now);
+        recordLogin(user.getId(), "OAUTH");
         LoginVO vo = new LoginVO();
         vo.setId(user.getId());
         vo.setNickname(user.getNickname());
         vo.setRoleId(user.getRoleId());
         vo.setToken(jwtUtil.generateToken(user.getId(), user.getRoleId()));
         return vo;
+    }
+
+    /**
+     * 写登录日志；日志失败不影响登录。
+     *
+     * @param userId    用户 ID
+     * @param loginType 登录方式
+     */
+    private void recordLogin(Long userId, String loginType) {
+        try {
+            SysLoginLog row = new SysLoginLog();
+            row.setUserId(userId);
+            row.setLoginType(loginType);
+            row.setSuccess(1);
+            row.setCreatedAt(LocalDateTime.now());
+            sysLoginLogMapper.insert(row);
+        } catch (Exception e) {
+            log.warn("写登录日志失败, userId={}", userId, e);
+        }
     }
 
     /** 首次第三方登录自动注册：无手机号邮箱，密码为随机串（不可用于密码登录）。 */

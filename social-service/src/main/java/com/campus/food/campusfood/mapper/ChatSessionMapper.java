@@ -1,9 +1,12 @@
 package com.campus.food.campusfood.mapper;
 
+import java.util.List;
+
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
 import com.campus.food.campusfood.entity.ChatSession;
+import com.campus.food.campusfood.vo.ChatSessionVO;
 
 /**
  * {@code chat_session} Mapper。私聊、群聊各一行；成员在 {@code chat_session_member}。
@@ -38,6 +41,14 @@ public interface ChatSessionMapper {
      * @return 已有会话；没有返回 null
      */
     ChatSession selectPrivateBetween(@Param("userId") Long userId, @Param("peerUserId") Long peerUserId);
+
+    /**
+     * 当前用户参与的会话列表，按最后消息时间倒序；群聊带群名、群主与成员数。
+     *
+     * @param userId 当前用户
+     * @return 会话摘要；私聊的对方资料由业务层补查
+     */
+    List<ChatSessionVO> selectMine(@Param("userId") Long userId);
 
     /**
      * 发信成功后刷新列表预览。

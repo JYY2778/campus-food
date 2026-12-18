@@ -2,8 +2,8 @@
 
 面向课程设计的 Web 前端，使用 **Vue 3 + TypeScript + Element Plus** 实现。覆盖学生、商家、管理员三类角色，对接《校园美食平台完整接口文档》中**已实现**的接口；尚待接入的功能在对应页面标出。
 
-- 接口唯一来源：[docs/接口文档.md](./docs/接口文档.md)
-- 课程设计要求：[docs/课程设计任务书.md](./docs/课程设计任务书.md)
+- 接口唯一来源：[校园美食平台完整接口文档](../docs/校园美食平台完整接口文档.md)
+- 课程设计要求：[课程设计任务书](../docs/课程设计任务书.md)
 - 页面预览：[screenshots](./screenshots)
 
 ## 技术栈
@@ -132,7 +132,6 @@ npm run dev
 
 ```
 campus-food-web/
-├─ docs/                     # 接口文档、课程设计任务书
 ├─ public/favicon.svg
 ├─ screenshots/              # 页面预览截图
 ├─ src/

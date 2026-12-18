@@ -16,11 +16,17 @@ import com.campus.food.campusfood.enums.MerchantAuditStatus;
 import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.feign.UserFeignClient;
 import com.campus.food.campusfood.feign.UserInfo;
+import com.campus.food.campusfood.mapper.AdminStatsMapper;
 import com.campus.food.campusfood.mapper.ContentAuditMapper;
 import com.campus.food.campusfood.mapper.MerchantMapper;
 import com.campus.food.campusfood.mapper.PlatformNoticeMapper;
 import com.campus.food.campusfood.mapper.StatsMapper;
 import com.campus.food.campusfood.service.AdminService;
+import com.campus.food.campusfood.vo.AdminStatsCategoryVO;
+import com.campus.food.campusfood.vo.AdminStatsDashboardVO;
+import com.campus.food.campusfood.vo.AdminStatsMerchantRankVO;
+import com.campus.food.campusfood.vo.AdminStatsRetentionVO;
+import com.campus.food.campusfood.vo.AdminStatsTrendVO;
 import com.campus.food.campusfood.vo.ContentAuditVO;
 import com.campus.food.campusfood.vo.NoticeVO;
 import com.campus.food.campusfood.vo.PageVO;
@@ -32,6 +38,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,7 +46,9 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -93,6 +102,9 @@ public class AdminServiceImpl implements AdminService {
 
     @Autowired
     private StatsMapper statsMapper;
+
+    @Autowired
+    private AdminStatsMapper adminStatsMapper;
 
     /** {@inheritDoc} */
     @Override
@@ -460,6 +472,127 @@ public class AdminServiceImpl implements AdminService {
     @Override
     public StatsOverviewVO statsOverview() {
         return statsMapper.selectOverview();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>聚合查询直接读取用户、登录日志、订单与明细表，不依赖尚未定时生成的 stat_daily。
+     */
+    @Override
+    public AdminStatsDashboardVO getStatsDashboard(String from, String to) {
+        LocalDate toDate = parseOptionalDate(to, LocalDate.now());
+        LocalDate fromDate = parseOptionalDate(from, toDate.minusDays(6));
+        if (fromDate.isAfter(toDate)) {
+            throw new BizException("开始日期不能晚于结束日期");
+        }
+        if (ChronoUnit.DAYS.between(fromDate, toDate) + 1 > EXPORT_MAX_DAYS) {
+            throw new BizException("统计范围不能超过 " + EXPORT_MAX_DAYS + " 天");
+        }
+        LocalDateTime start = fromDate.atStartOfDay();
+        LocalDateTime end = toDate.plusDays(1).atStartOfDay();
+
+        AdminStatsDashboardVO vo = new AdminStatsDashboardVO();
+        vo.setFrom(fromDate.toString());
+        vo.setTo(toDate.toString());
+        vo.setOverview(statsMapper.selectOverview());
+
+        Map<String, AdminStatsTrendVO> byDate = new LinkedHashMap<>();
+        for (LocalDate d = fromDate; !d.isAfter(toDate); d = d.plusDays(1)) {
+            AdminStatsTrendVO row = new AdminStatsTrendVO();
+            row.setStatDate(d.toString());
+            row.setNewUsers(0L);
+            row.setActiveUsers(0L);
+            row.setOrderCount(0L);
+            row.setPayAmount(BigDecimal.ZERO);
+            byDate.put(d.toString(), row);
+        }
+        mergeNewUsers(byDate, adminStatsMapper.selectNewUserTrend(start, end));
+        mergeActiveUsers(byDate, adminStatsMapper.selectActiveUserTrend(start, end));
+        mergeOrders(byDate, adminStatsMapper.selectOrderTrend(start, end));
+
+        long newUsers = 0L;
+        long rangeOrderCount = 0L;
+        BigDecimal rangePayAmount = BigDecimal.ZERO;
+        List<AdminStatsTrendVO> trend = new ArrayList<>(byDate.values());
+        for (AdminStatsTrendVO row : trend) {
+            newUsers += row.getNewUsers() == null ? 0L : row.getNewUsers();
+            rangeOrderCount += row.getOrderCount() == null ? 0L : row.getOrderCount();
+            rangePayAmount = rangePayAmount.add(row.getPayAmount() == null
+                    ? BigDecimal.ZERO : row.getPayAmount());
+        }
+        vo.setNewUsers(newUsers);
+        vo.setRangeOrderCount(rangeOrderCount);
+        vo.setRangePayAmount(rangePayAmount);
+        vo.setActiveUsers(adminStatsMapper.countActiveUsers(start, end));
+
+        AdminStatsRetentionVO retention = adminStatsMapper.selectRetention(start, end);
+        long cohort = retention == null || retention.getCohortCount() == null
+                ? 0L : retention.getCohortCount();
+        long retained = retention == null || retention.getRetainedCount() == null
+                ? 0L : retention.getRetainedCount();
+        vo.setCohortCount(cohort);
+        vo.setRetainedCount(retained);
+        double rate = cohort == 0 ? 0.0 : (double) retained / cohort;
+        vo.setRetentionRate(Math.round(rate * 10000) / 10000.0);
+        vo.setTrend(trend);
+
+        List<AdminStatsMerchantRankVO> ranking = adminStatsMapper.selectMerchantRanking(start, end, 10);
+        vo.setMerchantRanking(ranking == null ? List.of() : ranking);
+        List<AdminStatsCategoryVO> categories = adminStatsMapper.selectCategorySales(start, end);
+        vo.setCategorySales(categories == null ? List.of() : categories);
+        return vo;
+    }
+
+    private void mergeNewUsers(Map<String, AdminStatsTrendVO> byDate,
+            List<AdminStatsTrendVO> rows) {
+        if (rows == null) {
+            return;
+        }
+        for (AdminStatsTrendVO row : rows) {
+            AdminStatsTrendVO target = row == null ? null : byDate.get(row.getStatDate());
+            if (target != null && row.getNewUsers() != null) {
+                target.setNewUsers(row.getNewUsers());
+            }
+        }
+    }
+
+    private void mergeActiveUsers(Map<String, AdminStatsTrendVO> byDate,
+            List<AdminStatsTrendVO> rows) {
+        if (rows == null) {
+            return;
+        }
+        for (AdminStatsTrendVO row : rows) {
+            AdminStatsTrendVO target = row == null ? null : byDate.get(row.getStatDate());
+            if (target != null && row.getActiveUsers() != null) {
+                target.setActiveUsers(row.getActiveUsers());
+            }
+        }
+    }
+
+    private void mergeOrders(Map<String, AdminStatsTrendVO> byDate,
+            List<AdminStatsTrendVO> rows) {
+        if (rows == null) {
+            return;
+        }
+        for (AdminStatsTrendVO row : rows) {
+            AdminStatsTrendVO target = row == null ? null : byDate.get(row.getStatDate());
+            if (target != null) {
+                if (row.getOrderCount() != null) {
+                    target.setOrderCount(row.getOrderCount());
+                }
+                if (row.getPayAmount() != null) {
+                    target.setPayAmount(row.getPayAmount());
+                }
+            }
+        }
+    }
+
+    private LocalDate parseOptionalDate(String value, LocalDate fallback) {
+        if (value == null || value.trim().isEmpty()) {
+            return fallback;
+        }
+        return parseDate(value, "日期");
     }
 
     /**

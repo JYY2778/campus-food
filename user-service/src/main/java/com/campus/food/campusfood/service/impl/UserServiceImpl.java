@@ -4,6 +4,8 @@ import com.campus.food.campusfood.common.UserContext;
 import com.campus.food.campusfood.dto.AddFavoritiesDTO;
 import com.campus.food.campusfood.dto.AddFeedDTO;
 import com.campus.food.campusfood.dto.DeleteFavoritiesDTO;
+import com.campus.food.campusfood.dto.InboxCampaignDTO;
+import com.campus.food.campusfood.dto.InboxCreateDTO;
 import com.campus.food.campusfood.dto.ReminderDTO;
 import com.campus.food.campusfood.dto.UpdateProfileDTO;
 import com.campus.food.campusfood.dto.UserStatusUpdateDTO;
@@ -11,6 +13,7 @@ import com.campus.food.campusfood.entity.FoodItem;
 import com.campus.food.campusfood.entity.Merchant;
 import com.campus.food.campusfood.entity.PlatformNotice;
 import com.campus.food.campusfood.entity.User;
+import com.campus.food.campusfood.entity.InboxMessage;
 import com.campus.food.campusfood.entity.UserFavorities;
 import com.campus.food.campusfood.entity.UserFeedPost;
 import com.campus.food.campusfood.entity.UserPunishment;
@@ -18,6 +21,7 @@ import com.campus.food.campusfood.entity.UserReminder;
 import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.feign.UserInfo;
 import com.campus.food.campusfood.mapper.FoodItemMapper;
+import com.campus.food.campusfood.mapper.InboxMessageMapper;
 import com.campus.food.campusfood.mapper.MerchantMapper;
 import com.campus.food.campusfood.mapper.PlatformNoticeMapper;
 import com.campus.food.campusfood.mapper.UserFavoriteMapper;
@@ -32,6 +36,7 @@ import com.campus.food.campusfood.vo.FavoriteAddVO;
 import com.campus.food.campusfood.vo.FavoritiesVO;
 import com.campus.food.campusfood.vo.FeedPublishVO;
 import com.campus.food.campusfood.vo.FeedVO;
+import com.campus.food.campusfood.vo.InboxMessageVO;
 import com.campus.food.campusfood.vo.NoticeVO;
 import com.campus.food.campusfood.vo.PageVO;
 import com.campus.food.campusfood.vo.RemindVO;
@@ -43,6 +48,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +62,20 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class UserServiceImpl implements UserService {
+
+    private static final Logger log = LoggerFactory.getLogger(UserServiceImpl.class);
+
+    /** 站内信标题长度上限，与 inbox_message.title 对齐 */
+    private static final int INBOX_TITLE_MAX = 128;
+
+    /** 站内信正文长度上限，与 inbox_message.content 对齐 */
+    private static final int INBOX_CONTENT_MAX = 1000;
+
+    /** 站内信类型 → 提醒开关类型；SYSTEM 等无对应开关的始终发送 */
+    private static final Map<String, String> INBOX_REMIND_TYPES = Map.of(
+            "CAMPAIGN", "CAMPAIGN",
+            "FRIEND", "FRIEND_FEED",
+            "ORDER", "ORDER");
 
     /** 库表商家角色 ID，与权限设计一致 */
     private static final Integer ROLE_MERCHANT = 2;
@@ -115,6 +136,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private PlatformNoticeMapper platformNoticeMapper;
+
+    @Autowired
+    private InboxMessageMapper inboxMessageMapper;
 
     /**
      * {@inheritDoc}
@@ -660,6 +684,7 @@ public class UserServiceImpl implements UserService {
         if (rows <= 0) {
             throw new BizException("发布动态失败");
         }
+        notifyFriendsForFeed(userId, row, privacy);
         return new FeedPublishVO(row.getId(), 0);
     }
 
@@ -712,6 +737,184 @@ public class UserServiceImpl implements UserService {
             }
         }
         return result;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public PageVO<InboxMessageVO> listInbox(String msgType, Boolean unreadOnly, Integer page, Integer size) {
+        Long userId = requireLoginUserId();
+        int p = page == null || page < 1 ? 1 : page;
+        int s = size == null || size < 1 ? 10 : Math.min(size, 50);
+        String type = msgType == null || msgType.isBlank() ? null : msgType.trim().toUpperCase();
+        int total = inboxMessageMapper.countByUser(userId, type, unreadOnly);
+        List<InboxMessageVO> list = new ArrayList<>();
+        if (total > 0) {
+            for (InboxMessage row : inboxMessageMapper.selectPageByUser(
+                    userId, type, unreadOnly, (p - 1) * s, s)) {
+                list.add(toInboxVo(row));
+            }
+        }
+        PageVO<InboxMessageVO> pageVO = new PageVO<>();
+        pageVO.setTotal(total);
+        pageVO.setPage(p);
+        pageVO.setSize(s);
+        pageVO.setList(list);
+        return pageVO;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public long countUnreadInbox() {
+        return inboxMessageMapper.countUnread(requireLoginUserId());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void markInboxRead(Long id) {
+        Long userId = requireLoginUserId();
+        if (id == null) {
+            throw new BizException("消息 ID 不能为空");
+        }
+        inboxMessageMapper.markRead(id, userId);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void markAllInboxRead() {
+        inboxMessageMapper.markAllRead(requireLoginUserId());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void createInbox(InboxCreateDTO dto) {
+        if (dto == null || dto.getUserId() == null) {
+            throw new BizException("接收用户不能为空");
+        }
+        insertInboxIfEnabled(dto.getUserId(), dto.getMsgType(), dto.getTitle(),
+                dto.getContent(), dto.getRefType(), dto.getRefId());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void notifyCampaign(InboxCampaignDTO dto) {
+        if (dto == null || dto.getMerchantId() == null || dto.getCampaignId() == null) {
+            throw new BizException("店铺与活动不能为空");
+        }
+        String campaignTitle = safeText(dto.getCampaignTitle(), "新活动");
+        String shopName = safeText(dto.getShopName(), "你关注的店铺");
+        List<Long> recipients = inboxMessageMapper.selectCampaignRecipients(dto.getMerchantId());
+        if (recipients == null || recipients.isEmpty()) {
+            return;
+        }
+        String title = truncate("活动上新：" + campaignTitle, INBOX_TITLE_MAX);
+        String content = truncate("你收藏或关注的店铺「" + shopName + "」发布了新活动「"
+                + campaignTitle + "」，快去看看吧。", INBOX_CONTENT_MAX);
+        for (Long recipient : recipients) {
+            if (recipient != null) {
+                insertInboxIfEnabled(recipient, "CAMPAIGN", title, content,
+                        "CAMPAIGN", dto.getCampaignId());
+            }
+        }
+    }
+
+    /**
+     * 发布动态后提醒好友；仅公开动态提醒，失败不影响动态发布。
+     *
+     * @param userId  发布人
+     * @param feed    刚落库的动态，id 已回填
+     * @param privacy 1 公开 / 0 仅自己
+     */
+    private void notifyFriendsForFeed(Long userId, UserFeedPost feed, int privacy) {
+        if (privacy != 1) {
+            return;
+        }
+        try {
+            List<Long> friendIds = inboxMessageMapper.selectFriendIds(userId);
+            if (friendIds == null || friendIds.isEmpty()) {
+                return;
+            }
+            User author = userMapper.selectById(userId);
+            String nickname = author != null ? safeText(author.getNickname(), "好友") : "好友";
+            String title = "好友发布了新动态";
+            String content = truncate("「" + nickname + "」分享了新的美食动态，快去好友动态看看吧。",
+                    INBOX_CONTENT_MAX);
+            for (Long friendId : friendIds) {
+                if (friendId != null && !friendId.equals(userId)) {
+                    insertInboxIfEnabled(friendId, "FRIEND", title, content,
+                            "FEED", feed.getId());
+                }
+            }
+        } catch (Exception e) {
+            log.warn("好友动态站内信发送失败, feedId={}", feed.getId(), e);
+        }
+    }
+
+    /**
+     * 按提醒开关落库一条站内信；无对应开关的类型始终发送。
+     */
+    private void insertInboxIfEnabled(Long userId, String msgType, String title, String content,
+            String refType, Long refId) {
+        String type = msgType == null || msgType.isBlank() ? "SYSTEM" : msgType.trim().toUpperCase();
+        String remindType = INBOX_REMIND_TYPES.get(type);
+        if (remindType != null && !isReminderEnabled(userId, remindType)) {
+            return;
+        }
+        InboxMessage row = new InboxMessage();
+        row.setUserId(userId);
+        row.setMsgType(type);
+        row.setTitle(truncate(safeText(title, "站内消息"), INBOX_TITLE_MAX));
+        row.setContent(truncate(content == null ? "" : content.trim(), INBOX_CONTENT_MAX));
+        row.setRefType(refType);
+        row.setRefId(refId);
+        inboxMessageMapper.insert(row);
+    }
+
+    /**
+     * 缺行默认开启，与提醒开关列表的默认行为一致。
+     */
+    private boolean isReminderEnabled(Long userId, String remindType) {
+        UserReminder row = userReminderMapper.selectByUserAndType(userId, remindType);
+        return row == null || row.getEnabled() == null || row.getEnabled() != 0;
+    }
+
+    /**
+     * 站内信实体转展示项。
+     */
+    private InboxMessageVO toInboxVo(InboxMessage row) {
+        InboxMessageVO vo = new InboxMessageVO();
+        vo.setId(row.getId());
+        vo.setMsgType(row.getMsgType());
+        vo.setTitle(row.getTitle());
+        vo.setContent(row.getContent());
+        vo.setRefType(row.getRefType());
+        vo.setRefId(row.getRefId());
+        vo.setIsRead(row.getIsRead());
+        vo.setCreatedAt(row.getCreatedAt());
+        return vo;
+    }
+
+    private String safeText(String value, String fallback) {
+        String text = value == null ? "" : value.trim();
+        return text.isEmpty() ? fallback : text;
+    }
+
+    private String truncate(String value, int max) {
+        if (value == null) {
+            return "";
+        }
+        return value.length() <= max ? value : value.substring(0, max);
     }
 
     /**

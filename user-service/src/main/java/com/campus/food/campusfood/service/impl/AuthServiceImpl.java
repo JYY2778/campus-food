@@ -4,8 +4,10 @@ import com.campus.food.campusfood.dto.LoginDTO;
 import com.campus.food.campusfood.dto.RegisterDTO;
 import com.campus.food.campusfood.dto.SendCodeDTO;
 import com.campus.food.campusfood.entity.User;
+import com.campus.food.campusfood.entity.SysLoginLog;
 import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.mapper.UserMapper;
+import com.campus.food.campusfood.mapper.SysLoginLogMapper;
 import com.campus.food.campusfood.service.AuthService;
 import com.campus.food.campusfood.util.JwtUtil;
 import com.campus.food.campusfood.vo.LoginVO;
@@ -60,6 +62,9 @@ public class AuthServiceImpl implements AuthService {
 
     @Autowired
     private UserMapper sysUserMapper;
+
+    @Autowired
+    private SysLoginLogMapper sysLoginLogMapper;
 
     @Autowired
     private BCryptPasswordEncoder encoder;
@@ -190,6 +195,7 @@ public class AuthServiceImpl implements AuthService {
 
         user.setLastLoginAt(LocalDateTime.now());
         sysUserMapper.updateLastLoginAt(user.getId(), user.getLastLoginAt());
+        recordLogin(user.getId(), "PASSWORD");
 
         LoginVO vo = new LoginVO();
         vo.setId(user.getId());
@@ -197,6 +203,25 @@ public class AuthServiceImpl implements AuthService {
         vo.setRoleId(user.getRoleId());
         vo.setToken(jwtUtil.generateToken(user.getId(), user.getRoleId()));
         return vo;
+    }
+
+    /**
+     * 写登录日志；日志失败不影响登录。
+     *
+     * @param userId    用户 ID
+     * @param loginType 登录方式
+     */
+    private void recordLogin(Long userId, String loginType) {
+        try {
+            SysLoginLog row = new SysLoginLog();
+            row.setUserId(userId);
+            row.setLoginType(loginType);
+            row.setSuccess(1);
+            row.setCreatedAt(LocalDateTime.now());
+            sysLoginLogMapper.insert(row);
+        } catch (Exception e) {
+            log.warn("写登录日志失败, userId={}", userId, e);
+        }
     }
 
     @Override

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.campus.food.campusfood.dto.PlaceOrderDTO;
 import com.campus.food.campusfood.service.OrderService;
+import com.campus.food.campusfood.vo.MerchantOrderStatsVO;
 import com.campus.food.campusfood.vo.OrderDetailVO;
 import com.campus.food.campusfood.vo.OrderPlaceVO;
 import com.campus.food.campusfood.vo.OrderSummaryVO;

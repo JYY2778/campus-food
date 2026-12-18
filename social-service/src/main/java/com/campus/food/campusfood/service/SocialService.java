@@ -91,6 +91,14 @@ public interface SocialService {
     ChatSessionVO createOrGetSession(CreateSessionDTO dto);
 
     /**
+     * 当前用户参与的会话列表（私聊与群聊），按最后消息时间倒序。
+     *
+     * @return 会话摘要列表；没有会话时返回空列表
+     * @throws com.campus.food.campusfood.exception.BizException 未登录时
+     */
+    List<ChatSessionVO> listMySessions();
+
+    /**
      * 拉取会话历史，时间倒序。
      *
      * @param sessionId   会话 ID

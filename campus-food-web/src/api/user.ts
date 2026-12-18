@@ -5,6 +5,7 @@ import type {
   DeleteFavoritiesDTO,
   FavoriteAddVO,
   FavoritiesVO,
+  InboxMessageVO,
   FeedPublishVO,
   FeedVO,
   PageVO,
@@ -55,6 +56,29 @@ export async function getReminders(): Promise<RemindVO[]> {
 export async function updateReminder(dto: ReminderDTO): Promise<RemindVO> {
   const { data } = await http.put<RemindVO>('/user/reminders', dto);
   return data;
+}
+
+export async function listInbox(params: {
+  msgType?: string;
+  unreadOnly?: boolean;
+  page?: number;
+  size?: number;
+}): Promise<PageVO<InboxMessageVO>> {
+  const { data } = await http.get<PageVO<InboxMessageVO>>('/user/inbox', { params });
+  return data;
+}
+
+export async function getInboxUnreadCount(): Promise<number> {
+  const { data } = await http.get<number>('/user/inbox/unread-count');
+  return data;
+}
+
+export async function markInboxRead(id: number): Promise<void> {
+  await http.put(`/user/inbox/${id}/read`);
+}
+
+export async function markAllInboxRead(): Promise<void> {
+  await http.put('/user/inbox/read-all');
 }
 
 export async function listFeeds(params: { page?: number; size?: number }): Promise<PageVO<FeedVO>> {

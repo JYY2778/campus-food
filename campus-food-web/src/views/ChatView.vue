@@ -14,11 +14,23 @@ const router = useRouter();
 const auth = useAuthStore();
 
 const sessionId = computed(() => Number(route.params.sessionId));
-const peerName = computed(() =>
-  typeof route.query.peerName === 'string' && route.query.peerName
+const isGroup = computed(() => String(route.query.sessionType ?? '1') === '2');
+const memberCount = computed(() => {
+  const n = Number(route.query.memberCount);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+});
+const chatTitle = computed(() => {
+  if (isGroup.value) {
+    return typeof route.query.groupName === 'string' && route.query.groupName
+      ? route.query.groupName
+      : `群聊 #${sessionId.value}`;
+  }
+  return typeof route.query.peerName === 'string' && route.query.peerName
     ? route.query.peerName
-    : `会话 #${sessionId.value}`,
-);
+    : `会话 #${sessionId.value}`;
+});
+const emojiOpen = ref(false);
+const emojis = ['😀', '😄', '😂', '😍', '🤤', '😋', '👍', '🎉', '🍜', '🍔', '🍕', '❤️', '👀', '🙏', '😭', '🤝'];
 
 const messages = ref<ChatMessageVO[]>([]);
 const loading = ref(true);
@@ -100,6 +112,14 @@ async function send() {
   }
 }
 
+function appendEmoji(emoji: string) {
+  draft.value += emoji;
+}
+
+function goBack() {
+  router.push({ path: '/friends', query: { tab: isGroup.value ? 'groups' : 'friends' } });
+}
+
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
@@ -130,10 +150,14 @@ onBeforeUnmount(() => {
   <div class="page chat-page">
     <div class="chat-shell card">
       <header class="chat-head">
-        <el-button text :icon="ArrowLeft" @click="router.push('/friends')">好友</el-button>
+        <el-button text :icon="ArrowLeft" @click="goBack">好友</el-button>
         <div class="chat-head__main">
-          <h2>{{ peerName }}</h2>
-          <p>私聊 · 会话 #{{ sessionId }} · 每 10 秒自动刷新</p>
+          <h2>{{ chatTitle }}</h2>
+          <p>
+            {{ isGroup ? '群聊' : '私聊' }} ·
+            <span v-if="isGroup && memberCount">{{ memberCount }} 人 · </span>
+            会话 #{{ sessionId }} · 每 10 秒自动刷新
+          </p>
         </div>
         <el-button text :icon="Refresh" :loading="loading" @click="loadLatest()">刷新</el-button>
       </header>
@@ -172,7 +196,20 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
+      <div v-if="emojiOpen" class="emoji-panel">
+        <button
+          v-for="emoji in emojis"
+          :key="emoji"
+          type="button"
+          class="emoji-btn"
+          @click="appendEmoji(emoji)"
+        >
+          {{ emoji }}
+        </button>
+      </div>
+
       <div class="chat-composer">
+        <el-button text class="emoji-toggle" @click="emojiOpen = !emojiOpen">表情</el-button>
         <textarea
           v-model="draft"
           rows="2"

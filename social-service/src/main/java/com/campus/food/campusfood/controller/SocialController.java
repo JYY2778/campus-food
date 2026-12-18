@@ -123,6 +123,14 @@ public class SocialController {
     }
 
     /**
+     * 当前用户的会话列表（含私聊和群聊），按最后消息时间倒序。
+     */
+    @GetMapping("/sessions")
+    public List<ChatSessionVO> listMySessions() {
+        return socialService.listMySessions();
+    }
+
+    /**
      * 拉取会话历史，按时间倒序。
      */
     @GetMapping("/sessions/{sessionId}/messages")
