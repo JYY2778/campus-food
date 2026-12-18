@@ -20,21 +20,21 @@ import com.campus.food.campusfood.vo.OrderStatsSummaryVO;
 @Mapper
 public interface MerchantOrderStatsMapper {
 
-    OrderStatsSummaryVO selectSummary(@Param("merchantId") Long merchantId,
+    OrderStatsSummaryVO selectSummary(@Param("merchantIds") List<Long> merchantIds,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end);
 
-    Long countPending(@Param("merchantId") Long merchantId);
+    Long countPending(@Param("merchantIds") List<Long> merchantIds);
 
-    List<OrderDailyStatVO> selectDaily(@Param("merchantId") Long merchantId,
+    List<OrderDailyStatVO> selectDaily(@Param("merchantIds") List<Long> merchantIds,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end);
 
-    List<OrderCategoryStatVO> selectByCategory(@Param("merchantId") Long merchantId,
+    List<OrderCategoryStatVO> selectByCategory(@Param("merchantIds") List<Long> merchantIds,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end);
 
-    List<OrderFoodStatVO> selectTopFoods(@Param("merchantId") Long merchantId,
+    List<OrderFoodStatVO> selectTopFoods(@Param("merchantIds") List<Long> merchantIds,
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
             @Param("limit") int limit);

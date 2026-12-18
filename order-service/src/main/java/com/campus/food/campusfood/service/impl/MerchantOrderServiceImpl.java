@@ -115,7 +115,7 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
      */
     @Override
     public MerchantOrderStatsVO getMerchantOrderStats(String from, String to) {
-        Long merchantId = requireMerchantShopIds("只有商家可以查看订单统计").get(0);
+        List<Long> merchantIds = requireMerchantShopIds("只有商家可以查看订单统计");
         LocalDate toDate = parseStatDate(to, LocalDate.now());
         LocalDate fromDate = parseStatDate(from, toDate.minusDays(6));
         if (fromDate.isAfter(toDate)) {
@@ -127,18 +127,18 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
         LocalDateTime start = fromDate.atStartOfDay();
         LocalDateTime end = toDate.plusDays(1).atStartOfDay();
 
-        OrderStatsSummaryVO summary = merchantOrderStatsMapper.selectSummary(merchantId, start, end);
+        OrderStatsSummaryVO summary = merchantOrderStatsMapper.selectSummary(merchantIds, start, end);
         MerchantOrderStatsVO vo = new MerchantOrderStatsVO();
         vo.setFrom(fromDate.toString());
         vo.setTo(toDate.toString());
         vo.setOrderCount(summary == null || summary.getOrderCount() == null ? 0L : summary.getOrderCount());
         vo.setPayAmount(summary == null || summary.getPayAmount() == null
                 ? BigDecimal.ZERO : summary.getPayAmount());
-        Long pending = merchantOrderStatsMapper.countPending(merchantId);
+        Long pending = merchantOrderStatsMapper.countPending(merchantIds);
         vo.setPendingCount(pending == null ? 0L : pending);
 
         Map<String, OrderDailyStatVO> byDate = new LinkedHashMap<>();
-        for (OrderDailyStatVO row : merchantOrderStatsMapper.selectDaily(merchantId, start, end)) {
+        for (OrderDailyStatVO row : merchantOrderStatsMapper.selectDaily(merchantIds, start, end)) {
             if (row.getStatDate() != null) {
                 byDate.put(row.getStatDate(), row);
             }
@@ -156,9 +156,9 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
         }
         vo.setDaily(daily);
 
-        List<OrderCategoryStatVO> categories = merchantOrderStatsMapper.selectByCategory(merchantId, start, end);
+        List<OrderCategoryStatVO> categories = merchantOrderStatsMapper.selectByCategory(merchantIds, start, end);
         vo.setCategories(categories == null ? List.of() : categories);
-        List<OrderFoodStatVO> topFoods = merchantOrderStatsMapper.selectTopFoods(merchantId, start, end, 8);
+        List<OrderFoodStatVO> topFoods = merchantOrderStatsMapper.selectTopFoods(merchantIds, start, end, 8);
         vo.setTopFoods(topFoods == null ? List.of() : topFoods);
         return vo;
     }

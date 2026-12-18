@@ -232,9 +232,11 @@ watch(
 
 onMounted(() => {
   inboxTimer = window.setInterval(() => void loadUnreadCount(), 30000);
+  window.addEventListener('campus:inbox-read', loadUnreadCount);
 });
 
 onBeforeUnmount(() => {
+  window.removeEventListener('campus:inbox-read', loadUnreadCount);
   if (inboxTimer) window.clearInterval(inboxTimer);
 });
 

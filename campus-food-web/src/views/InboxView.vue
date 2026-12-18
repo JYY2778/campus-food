@@ -57,6 +57,7 @@ async function readOne(item: InboxMessageVO) {
       list.value = list.value.filter((row) => row.id !== item.id);
       total.value = Math.max(0, total.value - 1);
     }
+    window.dispatchEvent(new Event('campus:inbox-read'));
   } catch (err) {
     ElMessage.error(errText(err));
   }
@@ -70,6 +71,11 @@ async function readAll() {
       item.isRead = 1;
     });
     unreadCount.value = 0;
+    if (filter.value === 'unread') {
+      list.value = [];
+      total.value = 0;
+    }
+    window.dispatchEvent(new Event('campus:inbox-read'));
     ElMessage.success('已全部标为已读');
   } catch (err) {
     ElMessage.error(errText(err));

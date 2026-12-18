@@ -11,7 +11,10 @@
         SELECT COUNT(*) AS orderCount,
                COALESCE(SUM(o.pay_amount), 0) AS payAmount
         FROM food_order o
-        WHERE o.merchant_id = #{merchantId}
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
           AND <include refid="Valid_Status"/>
           AND o.created_at &gt;= #{start}
           AND o.created_at &lt; #{end}
@@ -20,7 +23,10 @@
     <select id="countPending" resultType="java.lang.Long">
         SELECT COUNT(*)
         FROM food_order o
-        WHERE o.merchant_id = #{merchantId}
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
           AND o.status = 'PAID'
     </select>
 
@@ -29,7 +35,10 @@
                COUNT(*) AS orderCount,
                COALESCE(SUM(o.pay_amount), 0) AS payAmount
         FROM food_order o
-        WHERE o.merchant_id = #{merchantId}
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
           AND <include refid="Valid_Status"/>
           AND o.created_at &gt;= #{start}
           AND o.created_at &lt; #{end}
@@ -45,7 +54,10 @@
         INNER JOIN food_order o ON o.id = oi.order_id
         LEFT JOIN food_item fi ON fi.id = oi.food_id
         LEFT JOIN food_category fc ON fc.id = fi.category_id
-        WHERE o.merchant_id = #{merchantId}
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
           AND <include refid="Valid_Status"/>
           AND o.created_at &gt;= #{start}
           AND o.created_at &lt; #{end}
@@ -59,7 +71,10 @@
                COALESCE(SUM(oi.amount), 0) AS amount
         FROM order_item oi
         INNER JOIN food_order o ON o.id = oi.order_id
-        WHERE o.merchant_id = #{merchantId}
+        WHERE o.merchant_id IN
+        <foreach collection="merchantIds" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
           AND <include refid="Valid_Status"/>
           AND o.created_at &gt;= #{start}
           AND o.created_at &lt; #{end}

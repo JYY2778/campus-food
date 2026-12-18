@@ -18,6 +18,7 @@ import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.mapper.InboxMessageMapper;
 import com.campus.food.campusfood.mapper.UserMapper;
 import com.campus.food.campusfood.mapper.UserReminderMapper;
+import com.campus.food.campusfood.util.PageUtils;
 import com.campus.food.campusfood.vo.InboxMessageVO;
 import com.campus.food.campusfood.vo.PageVO;
 
@@ -80,7 +81,7 @@ public class UserInboxService {
         List<InboxMessageVO> list = new ArrayList<>();
         if (total > 0) {
             for (InboxMessage row : inboxMessageMapper.selectPageByUser(
-                    userId, type, unreadOnly, (p - 1) * s, s)) {
+                    userId, type, unreadOnly, PageUtils.offset(p, s), s)) {
                 list.add(toInboxVo(row));
             }
         }
