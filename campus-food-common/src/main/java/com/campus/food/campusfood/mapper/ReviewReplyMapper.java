@@ -52,4 +52,13 @@ public interface ReviewReplyMapper {
     int updateContentById(@Param("id") Long id,
                           @Param("content") String content,
                           @Param("createdAt") LocalDateTime createdAt);
+
+    /**
+     * 内容审核改判：同步回复的展示审核状态（1 通过 / 2 不通过）。
+     *
+     * @param id          回复 ID
+     * @param auditStatus 审核状态
+     * @return 影响行数
+     */
+    int updateAuditStatus(@Param("id") Long id, @Param("auditStatus") Integer auditStatus);
 }

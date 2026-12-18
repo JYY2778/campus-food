@@ -43,12 +43,48 @@
         WHERE id = #{id}
     </update>
 
+    <update id="cancelIfPaid">
+        UPDATE food_order
+        SET status = 'CANCELLED',
+            cancel_reason = #{reason},
+            cancelled_at = #{cancelledAt}
+        WHERE id = #{id}
+          AND status = 'PAID'
+    </update>
+
+    <select id="countActiveCampaignOrders" resultType="int">
+        SELECT COUNT(*)
+        FROM food_order
+        WHERE campaign_id = #{campaignId}
+          AND user_id = #{userId}
+          AND status IN ('PAID', 'ACCEPTED', 'COMPLETED')
+    </select>
+
+    <update id="acceptIfPaid">
+        UPDATE food_order
+        SET status = 'ACCEPTED',
+            accepted_at = #{acceptedAt}
+        WHERE id = #{id}
+          AND status = 'PAID'
+    </update>
+
+    <update id="completeIfAccepted">
+        UPDATE food_order
+        SET status = 'COMPLETED',
+            completed_at = #{completedAt}
+        WHERE id = #{id}
+          AND status = 'ACCEPTED'
+    </update>
+
     <select id="countByUserId" resultType="int">
         SELECT COUNT(*)
         FROM food_order
         WHERE user_id = #{userId}
         <if test="status != null and status != ''">
-            AND status = #{status}
+            <choose>
+                <when test='status == "ONGOING"'>AND status IN ('PAID', 'ACCEPTED')</when>
+                <otherwise>AND status = #{status}</otherwise>
+            </choose>
         </if>
     </select>
 
@@ -58,7 +94,10 @@
         FROM food_order
         WHERE user_id = #{userId}
         <if test="status != null and status != ''">
-            AND status = #{status}
+            <choose>
+                <when test='status == "ONGOING"'>AND status IN ('PAID', 'ACCEPTED')</when>
+                <otherwise>AND status = #{status}</otherwise>
+            </choose>
         </if>
         ORDER BY created_at DESC
         LIMIT #{offset}, #{size}
@@ -78,6 +117,33 @@
         <include refid="Base_Column_List"/>
         FROM food_order
         WHERE merchant_id = #{merchantId}
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY created_at DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countByMerchantIds" resultType="int">
+        SELECT COUNT(*)
+        FROM food_order
+        WHERE merchant_id IN
+        <foreach collection="merchantIds" item="merchantId" separator="," open="(" close=")">
+            #{merchantId}
+        </foreach>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <select id="selectByMerchantIds" resultType="com.campus.food.campusfood.entity.FoodOrder">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM food_order
+        WHERE merchant_id IN
+        <foreach collection="merchantIds" item="merchantId" separator="," open="(" close=")">
+            #{merchantId}
+        </foreach>
         <if test="status != null and status != ''">
             AND status = #{status}
         </if>

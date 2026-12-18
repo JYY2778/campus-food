@@ -3,7 +3,7 @@ import ImageUpload from '@/components/ImageUpload.vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus';
-import { Delete, Plus, Refresh } from '@element-plus/icons-vue';
+import { Delete, Picture, Plus, Refresh } from '@element-plus/icons-vue';
 import {
   addFeed,
   deleteFeed,
@@ -91,6 +91,14 @@ const form = reactive<ProfileForm>({
   privacyFeed: 1,
   privacyAddFriend: 1,
 });
+const avatarPreviewFailed = ref(false);
+
+watch(
+  () => form.avatarUrl,
+  () => {
+    avatarPreviewFailed.value = false;
+  },
+);
 
 const profileRules: FormRules = {
   nickname: [
@@ -162,7 +170,7 @@ async function saveProfile() {
     };
     const updated = await updateProfile(payload);
     fillProfile(updated);
-    auth.patchUser({ nickname: updated.nickname });
+    auth.patchUser({ nickname: updated.nickname, avatarUrl: updated.avatarUrl });
     ElMessage.success('资料已保存');
   } catch (err) {
     ElMessage.error(errText(err));
@@ -392,7 +400,15 @@ loadReminders();
       <el-tab-pane label="个人资料" name="profile">
         <div v-loading="profileLoading" class="card card--pad">
           <div v-if="profile" class="profile-summary">
-            <div class="profile-summary__avatar">{{ initial }}</div>
+            <div class="profile-summary__avatar">
+              <img
+                v-if="form.avatarUrl.trim() && !avatarPreviewFailed"
+                :src="form.avatarUrl.trim()"
+                alt="头像预览"
+                @error="avatarPreviewFailed = true"
+              />
+              <template v-else>{{ initial }}</template>
+            </div>
             <div class="profile-summary__main">
               <h2>{{ profile.nickname }}</h2>
               <p>{{ profile.phone || profile.email || '未绑定手机号 / 邮箱' }}</p>
@@ -567,6 +583,21 @@ loadReminders();
           />
           <div class="feed-images-input">
             <div v-for="(_, index) in feedImages" :key="index" class="feed-images-input__row">
+              <el-image
+                v-if="feedImages[index]"
+                :src="feedImages[index]"
+                fit="cover"
+                class="feed-images-input__thumb"
+                :preview-src-list="[feedImages[index]]"
+                preview-teleported
+              >
+                <template #error>
+                  <div class="feed-images-input__thumb--bad">!</div>
+                </template>
+              </el-image>
+              <div v-else class="feed-images-input__thumb feed-images-input__thumb--empty">
+                <el-icon><Picture /></el-icon>
+              </div>
               <el-input
                 v-model="feedImages[index]"
                 size="small"
@@ -621,6 +652,8 @@ loadReminders();
                 :src="image"
                 :alt="`动态图片 ${index + 1}`"
                 :seed="`${feed.feedId}-${index}`"
+                :preview-src-list="feed.images"
+                :preview-index="index"
               />
             </div>
             <div class="feed-item__foot">
@@ -670,6 +703,13 @@ loadReminders();
 </template>
 
 <style scoped>
+.profile-summary__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
 .field-tip {
   display: block;
   margin-top: 4px;

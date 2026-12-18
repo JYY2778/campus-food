@@ -21,6 +21,9 @@ public record FullReductionRule(BigDecimal threshold, BigDecimal reduce) {
                     || minimum.stripTrailingZeros().scale() > 2 || saving.stripTrailingZeros().scale() > 2) {
                 throw new IllegalArgumentException("满减金额须为正数且最多两位小数");
             }
+            if (saving.compareTo(minimum) >= 0) {
+                throw new IllegalArgumentException("满减金额须小于门槛金额");
+            }
             return new FullReductionRule(minimum, saving);
         } catch (JsonProcessingException | NumberFormatException e) {
             throw new IllegalArgumentException("满减规则需要 threshold 和 reduce 金额", e);

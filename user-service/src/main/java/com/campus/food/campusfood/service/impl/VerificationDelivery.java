@@ -4,6 +4,8 @@ import com.campus.food.campusfood.exception.BizException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -13,6 +15,8 @@ import org.springframework.web.client.RestClientException;
 
 @Component
 public class VerificationDelivery {
+    private static final Logger log = LoggerFactory.getLogger(VerificationDelivery.class);
+
     private final RestClient client;
     private final String key;
     private final String emailSender;
@@ -33,7 +37,11 @@ public class VerificationDelivery {
 
     public void send(String type, String target, String code) {
         boolean sms = "PHONE".equals(type);
-        if (key.isBlank() || (sms ? smsSender : emailSender).isBlank()) {
+        if (key.isBlank()) {
+            log.warn("未配置 BREVO_API_KEY，验证码仅写入日志：type={}，target={}，code={}", type, target, code);
+            return;
+        }
+        if ((sms ? smsSender : emailSender).isBlank()) {
             throw new BizException(sms ? "短信发送渠道尚未配置" : "邮件发送渠道尚未配置");
         }
         String content = "校园食光验证码 " + code + "，5 分钟内有效。";

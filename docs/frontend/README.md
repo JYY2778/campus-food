@@ -115,6 +115,8 @@ export default defineConfig({
 `GET /social/feeds`（好友动态：只含好友公开动态，自己的走 `/user/feeds`；`page` 默认 1、`size` 默认 10，上限 50）  
 `POST /social/sessions`（`sessionType` 1 私聊 / 2 群聊）　`GET /social/sessions`（我的会话列表，群聊页面使用）  
 `GET/POST /social/sessions/{id}/messages`  
+`POST /social/sessions/{id}/messages/{msgId}/recall`（2 分钟内撤回自己的消息）  
+`POST /social/sessions/{id}/read`（已读清零）　`GET /social/unread-count`　`GET /social/unread-by-peer`  
 `POST /social/blacklist`　`DELETE /social/blacklist/{userId}`　`GET /social/blacklist`
 
 群聊仍用 `POST /social/sessions`，`memberIds` 是除自己以外的成员：
@@ -146,7 +148,7 @@ export default defineConfig({
 `POST .../join` `.../quit` `.../cancel` `.../feedback`  
 `GET .../members`　`DELETE .../members/{userId}`　`GET .../feedback`
 
-列表、详情可不登录；报名、发起要登录。
+列表、详情可不登录；报名、发起要登录。已取消的活动详情仍可打开（只读，带 `cancelReason`/`cancelledAt`）。
 
 ### 商家（第 6 章）
 
@@ -159,9 +161,9 @@ export default defineConfig({
 
 ### 订单（第 7 章）
 
-没有购物车、没有单独收银台。详情页直接：
+购物车：`GET /order/cart`　`GET /order/cart/count`　`POST /order/cart`（body `foodId` `quantity`）　`PUT /order/cart/{foodId}`（body `quantity`）　`DELETE /order/cart/{foodId}`　`DELETE /order/cart?merchantId=`（不带参数清空全部）。所有登录角色均可用；商家、管理员同时保留各自工作台/管理后台入口。
 
-`POST /order/orders`（body 用 `items`，模拟支付后直接 `PAID`）  
+下单（第 7.1 节）：`POST /order/orders`（body 用 `items`，模拟支付后直接 `PAID`）。下单成功后服务端自动清掉对应的购物车项。  
 `GET /order/orders`　`GET /order/orders/{orderId}`  
 商家：`GET /order/merchant/orders`　`GET /order/merchant/orders/stats`  
 `POST /order/merchant/orders/{id}/accept|cancel|complete`（成功空 body）
@@ -182,7 +184,7 @@ export default defineConfig({
 
 - 不要把响应改成 `{ code, message, data }`
 - 不要把 `/social/sendFriendRequest` 改成 `/social/friend-requests`
-- 不要做购物车、结算预览、独立支付
+- 不要做结算预览、独立支付（购物车接口已提供）
 - 金额不要改成字符串
 - 文档标题 **还没做** 的接口先做页面占位即可
 - 识图、分享到微信：课设不要求接口；分享可复制详情链接

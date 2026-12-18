@@ -47,3 +47,6 @@ dist/
 *.lnk
 Thumbs.db
 desktop.ini
+
+### 运行时上传目录 ###
+uploads/

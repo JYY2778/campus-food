@@ -4,10 +4,12 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus';
 import { Clock, Location, Plus } from '@element-plus/icons-vue';
 import { createMealActivity, listMealActivities } from '@/api/meal';
+import { listMerchants } from '@/api/merchant';
+import { getCategories } from '@/api/food';
 import { errText } from '@/api/http';
 import { useAuthStore } from '@/stores/auth';
 import { formatDateTime, formatMonthDayTime } from '@/lib/format';
-import type { MealActivityVO, PageVO } from '@/types';
+import type { FoodCategoryVO, MealActivityVO, PageVO } from '@/types';
 import PageHeader from '@/components/PageHeader.vue';
 import StatusTag from '@/components/StatusTag.vue';
 
@@ -100,9 +102,41 @@ const createRules: FormRules = {
     { max: 30, message: '最多 30 个字', trigger: 'blur' },
   ],
   meetTime: [{ required: true, message: '选择开饭时间', trigger: 'change' }],
-  meetPlace: [{ required: true, message: '填写集合地点', trigger: 'blur' }],
+  meetPlace: [{ required: true, message: '选择集合地点', trigger: 'change' }],
   maxMembers: [{ required: true, message: '设置人数上限', trigger: 'change' }],
 };
+
+const placeGroups = ref<{ area: string; places: string[] }[]>([]);
+const foodTypeOptions = ref<string[]>([]);
+const optionsLoading = ref(false);
+
+async function loadCreateOptions() {
+  optionsLoading.value = true;
+  try {
+    const [merchants, categories] = await Promise.all([listMerchants(), getCategories()]);
+    const byArea = new Map<string, Set<string>>();
+    for (const merchant of merchants) {
+      if (!merchant.address) continue;
+      const area = merchant.campusArea || '校园内';
+      if (!byArea.has(area)) byArea.set(area, new Set());
+      byArea.get(area)!.add(merchant.address);
+    }
+    placeGroups.value = [...byArea.entries()].map(([area, places]) => ({ area, places: [...places] }));
+    const names = new Set<string>();
+    const walk = (list: FoodCategoryVO[]) => {
+      for (const category of list) {
+        names.add(category.name);
+        if (category.children?.length) walk(category.children);
+      }
+    };
+    walk(categories);
+    foodTypeOptions.value = [...names];
+  } catch (err) {
+    ElMessage.error(errText(err));
+  } finally {
+    optionsLoading.value = false;
+  }
+}
 
 function resetCreateForm() {
   createForm.title = '';
@@ -124,6 +158,7 @@ function openCreate() {
     return;
   }
   resetCreateForm();
+  void loadCreateOptions();
 
   const foodId = Number(route.query.foodId);
   const merchantId = Number(route.query.merchantId);
@@ -345,13 +380,30 @@ onMounted(() => {
           />
         </el-form-item>
         <el-form-item label="集合地点" prop="meetPlace">
-          <el-input v-model="createForm.meetPlace" maxlength="40" placeholder="如：一食堂门口" />
+          <el-select
+            v-model="createForm.meetPlace"
+            placeholder="选择集合地点"
+            :loading="optionsLoading"
+            style="width: 100%"
+          >
+            <el-option-group v-for="group in placeGroups" :key="group.area" :label="group.area">
+              <el-option v-for="place in group.places" :key="place" :label="place" :value="place" />
+            </el-option-group>
+          </el-select>
         </el-form-item>
         <el-form-item label="人数上限" prop="maxMembers">
           <el-input-number v-model="createForm.maxMembers" :min="2" :max="50" />
         </el-form-item>
         <el-form-item label="美食类型">
-          <el-input v-model="createForm.foodType" maxlength="20" placeholder="选填，如：中餐" />
+          <el-select
+            v-model="createForm.foodType"
+            placeholder="选填"
+            clearable
+            :loading="optionsLoading"
+            style="width: 100%"
+          >
+            <el-option v-for="type in foodTypeOptions" :key="type" :label="type" :value="type" />
+          </el-select>
         </el-form-item>
         <el-form-item label="报名截止" class="span-2">
           <el-date-picker

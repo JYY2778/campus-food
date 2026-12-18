@@ -1,6 +1,7 @@
 package com.campus.food.campusfood.config;
 
 import com.campus.food.campusfood.interceptor.JwtAuthInterceptor;
+import com.campus.food.campusfood.interceptor.InternalAuthInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -15,12 +16,16 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebMvcConfig implements WebMvcConfigurer {
 
     private final JwtAuthInterceptor jwtAuthInterceptor;
+    private final InternalAuthInterceptor internalAuthInterceptor;
 
     /**
-     * @param jwtAuthInterceptor JWT 拦截器
+     * @param jwtAuthInterceptor    JWT 拦截器
+     * @param internalAuthInterceptor 服务间内部令牌拦截器
      */
-    public WebMvcConfig(JwtAuthInterceptor jwtAuthInterceptor) {
+    public WebMvcConfig(JwtAuthInterceptor jwtAuthInterceptor,
+                        InternalAuthInterceptor internalAuthInterceptor) {
         this.jwtAuthInterceptor = jwtAuthInterceptor;
+        this.internalAuthInterceptor = internalAuthInterceptor;
     }
 
     /**
@@ -46,5 +51,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/uploads/**",
                         "/error"
                 );
+        registry.addInterceptor(internalAuthInterceptor)
+                .addPathPatterns("/internal/**");
     }
 }

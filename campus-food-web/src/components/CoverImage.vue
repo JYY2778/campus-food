@@ -6,6 +6,10 @@ const props = defineProps<{
   alt: string;
   seed?: string | number;
   emoji?: string;
+  /** 传入后允许点击封面打开大图查看器 */
+  previewSrcList?: string[];
+  /** 当前封面在大图列表中的下标 */
+  previewIndex?: number;
 }>();
 
 const EMOJIS = ['🍜', '🍚', '🍗', '🍔', '🍕', '🥘', '🍱', '🌮', '🍰', '🧋', '🍢', '🥗'];
@@ -58,7 +62,16 @@ const fallbackStyle = computed(() => ({
 </script>
 
 <template>
-  <el-image v-if="imageSrc" :src="imageSrc" :alt="alt" fit="cover" class="cover-image">
+  <el-image
+    v-if="imageSrc"
+    :src="imageSrc"
+    :alt="alt"
+    fit="cover"
+    class="cover-image"
+    :preview-src-list="previewSrcList"
+    :initial-index="previewIndex"
+    preview-teleported
+  >
     <template #error>
       <div class="cover-fallback" :style="fallbackStyle">
         <span>{{ emoji }}</span>

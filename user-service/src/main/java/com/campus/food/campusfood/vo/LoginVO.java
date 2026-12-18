@@ -17,6 +17,9 @@ public class LoginVO {
     /** 昵称 */
     private String nickname;
 
+    /** 头像 URL，供顶栏 / 侧栏展示 */
+    private String avatarUrl;
+
     /** 角色 ID */
     private Integer roleId;
 

@@ -1,14 +1,13 @@
 package com.campus.food.campusfood.service;
 
 import com.campus.food.campusfood.dto.PlaceOrderDTO;
-import com.campus.food.campusfood.vo.MerchantOrderStatsVO;
 import com.campus.food.campusfood.vo.OrderDetailVO;
 import com.campus.food.campusfood.vo.OrderPlaceVO;
 import com.campus.food.campusfood.vo.OrderSummaryVO;
 import com.campus.food.campusfood.vo.PageVO;
 
 /**
- * 订单：课设 7.6。已实现下单支付、用户查状态。
+ * 用户订单：下单支付、查看自己的订单。
  *
  * @author yang
  * @since 2026-11-05
@@ -41,20 +40,4 @@ public interface OrderService {
      */
     OrderDetailVO getMyOrderDetail(Long orderId);
 
-    PageVO<OrderSummaryVO> listMerchantOrders(String status, Integer page, Integer size);
-
-    /**
-     * 当前商家的订单统计：汇总、每日趋势、分类销量与热销菜品。
-     *
-     * @param from 开始日期 yyyy-MM-dd，空默认 7 天前
-     * @param to   结束日期 yyyy-MM-dd，空默认今天
-     * @return 统计结果
-     */
-    MerchantOrderStatsVO getMerchantOrderStats(String from, String to);
-
-    void acceptOrder(Long orderId);
-
-    void cancelOrder(Long orderId);
-
-    void completeOrder(Long orderId);
 }

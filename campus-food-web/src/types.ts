@@ -42,6 +42,7 @@ export interface LoginDTO {
 export interface LoginVO {
   id: number;
   nickname: string;
+  avatarUrl?: string | null;
   roleId: number;
   token: string;
 }
@@ -202,6 +203,7 @@ export interface FoodReviewVO {
   id: number;
   userId: number;
   nickname: string;
+  avatarUrl?: string | null;
   foodId: number;
   score: number;
   content: string | null;
@@ -263,8 +265,12 @@ export interface ChatMessageVO {
   sessionId: number;
   fromUserId: number;
   fromNickname: string;
+  /** 发送者头像；自己的消息由登录态提供 */
+  fromAvatarUrl?: string | null;
   msgType: string;
   content: string;
+  /** 已撤回：正文为空，界面渲染占位 */
+  recalled?: boolean;
   createdAt: string;
 }
 
@@ -329,6 +335,8 @@ export interface MealActivityVO {
   description: string | null;
   signupDeadline: string | null;
   status: number;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
   joined: boolean;
   isCreator: boolean;
   members?: MealActivityMemberVO[];
@@ -361,6 +369,8 @@ export interface CancelMealActivityDTO {
 export interface MealCancelResultVO {
   activityId: number;
   status: number;
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
 }
 
 export interface SubmitMealFeedbackDTO {

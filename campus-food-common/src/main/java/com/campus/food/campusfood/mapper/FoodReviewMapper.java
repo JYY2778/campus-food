@@ -68,4 +68,13 @@ public interface FoodReviewMapper {
      * @return 影响行数
      */
     int incrementLikeCount(@Param("id") Long id, @Param("delta") int delta);
+
+    /**
+     * 内容审核改判：同步评价的展示审核状态（1 通过 / 2 不通过）。
+     *
+     * @param id          评价 ID
+     * @param auditStatus 审核状态
+     * @return 影响行数
+     */
+    int updateAuditStatus(@Param("id") Long id, @Param("auditStatus") Integer auditStatus);
 }

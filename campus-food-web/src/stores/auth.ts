@@ -17,13 +17,18 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null;
   }
 
-  /** 改完昵称后同步顶栏 / 侧栏展示；审核通过后也可用来刷新 roleId */
-  function patchUser(partial: Partial<Pick<SessionUser, 'nickname' | 'roleId'>>) {
+  /** 改完昵称 / 头像后同步顶栏 / 侧栏展示；审核通过后也可用来刷新 roleId */
+  function patchUser(partial: Partial<Pick<SessionUser, 'nickname' | 'avatarUrl' | 'roleId'>>) {
     if (!user.value) return;
     const next = { ...user.value, ...partial };
     localStorage.setItem(
       'campus_food_user',
-      JSON.stringify({ id: next.id, nickname: next.nickname, roleId: next.roleId }),
+      JSON.stringify({
+        id: next.id,
+        nickname: next.nickname,
+        avatarUrl: next.avatarUrl ?? null,
+        roleId: next.roleId,
+      }),
     );
     user.value = next;
   }

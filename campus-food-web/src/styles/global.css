@@ -189,7 +189,8 @@ ul {
 }
 
 .page {
-  animation: page-in 0.28s ease both;
+  /* 不用 fill-mode 保留 transform：否则 .page 会成为 fixed 后代的包含块，困住 el-dialog 遮罩 */
+  animation: page-in 0.28s ease;
 }
 
 @keyframes page-in {
@@ -1322,12 +1323,32 @@ ul {
   grid-auto-columns: minmax(250px, 280px);
   gap: 14px;
   overflow-x: auto;
-  padding: 2px 2px 12px;
+  padding: 2px 2px 16px;
   scroll-snap-type: x proximity;
+  scrollbar-width: auto;
+  scrollbar-color: #e58a60 #f7ece3;
 }
 
 .recommend-row::-webkit-scrollbar {
-  height: 6px;
+  height: 14px;
+}
+
+.recommend-row::-webkit-scrollbar-track {
+  background: #f7ece3;
+  border-radius: 999px;
+}
+
+.recommend-row::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #f2aa86, #e8622f);
+  border: 2px solid #f7ece3;
+  border-radius: 999px;
+  background-clip: padding-box;
+}
+
+.recommend-row::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(90deg, #ec996f, #d55222);
+  border: 2px solid #f7ece3;
+  background-clip: padding-box;
 }
 
 .rec-card {
@@ -1571,7 +1592,8 @@ ul {
   font-size: 10px;
 }
 
-.food-card__fav {
+.food-card__fav,
+.food-card__cart {
   position: absolute;
   top: 10px;
   right: 10px;
@@ -1589,7 +1611,12 @@ ul {
   z-index: 2;
 }
 
-.food-card__fav:hover {
+.food-card__cart {
+  top: 50px;
+}
+
+.food-card__fav:hover,
+.food-card__cart:hover {
   transform: scale(1.08);
   color: var(--brand);
 }
@@ -1599,7 +1626,13 @@ ul {
   background: #fff8e9;
 }
 
-.food-card__fav:disabled {
+.food-card__cart.is-on {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.food-card__fav:disabled,
+.food-card__cart:disabled {
   cursor: default;
   opacity: 0.8;
 }
@@ -2119,6 +2152,25 @@ ul {
   letter-spacing: -0.02em;
 }
 
+.order-panel__cta {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.order-panel__cta .order-panel__submit {
+  flex: 1;
+  margin-top: 0;
+}
+
+.order-panel__cart {
+  flex: none;
+  height: 46px;
+  padding: 0 16px;
+  font-size: 14px;
+  border-radius: 12px;
+}
+
 .order-panel__submit {
   width: 100%;
   height: 46px;
@@ -2243,6 +2295,10 @@ ul {
 .review-item__body {
   flex: 1;
   min-width: 0;
+}
+
+.review-avatar {
+  flex: none;
 }
 
 .review-item__head {
@@ -2630,6 +2686,33 @@ ul {
   gap: 8px;
 }
 
+.feed-images-input__thumb {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+
+.feed-images-input__thumb--empty,
+.feed-images-input__thumb--bad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-3);
+  font-size: 14px;
+  background: #f4efe6;
+}
+
+.feed-images-input__thumb--bad {
+  width: 100%;
+  height: 100%;
+  color: var(--el-color-danger);
+  font-weight: 700;
+}
+
 .feed-list {
   display: flex;
   flex-direction: column;
@@ -2751,6 +2834,11 @@ ul {
   flex: none;
   border-radius: 50%;
   overflow: hidden;
+}
+
+.person-row__badge {
+  flex: none;
+  display: inline-flex;
 }
 
 .person-row__body {
@@ -2935,6 +3023,52 @@ ul {
 .chat-composer .emoji-toggle {
   flex: none;
   align-self: center;
+}
+
+.bubble--image .bubble-image {
+  display: block;
+  max-width: 240px;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.bubble-row__avatar.avatar-photo {
+  display: block;
+  object-fit: cover;
+  background: var(--brand-soft);
+}
+
+.bubble--recalled {
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--ink-3);
+  font-size: 12px;
+  box-shadow: none;
+}
+
+.bubble-row.is-mine .bubble--recalled {
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.bubble-recall {
+  border: 0;
+  background: none;
+  color: var(--ink-3);
+  font-size: 11px;
+  padding: 0 4px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.bubble-row:hover .bubble-recall {
+  opacity: 1;
+}
+
+.bubble-recall:hover {
+  color: var(--brand);
 }
 
 .chat-composer {

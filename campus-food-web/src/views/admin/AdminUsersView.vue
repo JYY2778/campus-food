@@ -17,6 +17,15 @@ const data = ref<PageVO<UserListVO>>();
 const loading = ref(true);
 const error = ref<unknown>();
 
+const ROLE_HINTS: Record<number, string> = {
+  1: '学生：普通用户身份，可提交商家入驻申请。',
+  2: '商家：当前生效身份。学生入驻审核通过后，角色自动由学生转为商家。',
+  3: '管理员：平台管理身份。',
+};
+function roleHint(roleId: number) {
+  return ROLE_HINTS[roleId] ?? '当前生效身份。';
+}
+
 async function load() {
   loading.value = true;
   error.value = undefined;
@@ -117,7 +126,9 @@ async function changeStatus(row: UserListVO) {
         </el-table-column>
         <el-table-column label="角色" width="100">
           <template #default="{ row }">
-            <StatusTag kind="role" :value="row.roleId" />
+            <el-tooltip :content="roleHint(row.roleId)" placement="top" :show-after="200">
+              <StatusTag kind="role" :value="row.roleId" />
+            </el-tooltip>
           </template>
         </el-table-column>
         <el-table-column label="状态" width="100">

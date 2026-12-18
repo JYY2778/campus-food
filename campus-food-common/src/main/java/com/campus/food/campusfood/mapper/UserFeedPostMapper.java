@@ -122,4 +122,13 @@ public interface UserFeedPostMapper {
      * @return 动态列表；无数据返回空列表
      */
     List<UserFeedPost> selectByIds(@Param("ids") List<Long> ids);
+
+    /**
+     * 内容审核改判：同步动态的展示审核状态（1 通过 / 2 不通过）。
+     *
+     * @param id          动态 ID
+     * @param auditStatus 审核状态
+     * @return 影响行数
+     */
+    int updateAuditStatus(@Param("id") Long id, @Param("auditStatus") Integer auditStatus);
 }

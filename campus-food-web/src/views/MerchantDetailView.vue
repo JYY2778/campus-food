@@ -6,7 +6,7 @@ import { ArrowLeft, Location, Phone, Star } from '@element-plus/icons-vue';
 import { getMerchant } from '@/api/merchant';
 import { listFoods } from '@/api/food';
 import FoodCard from '@/components/FoodCard.vue';
-import { addFavorite, favoriteStatus } from '@/api/user';
+import { addFavorite, removeFavorite, favoriteStatus } from '@/api/user';
 import { errText } from '@/api/http';
 import { useAuthStore } from '@/stores/auth';
 import { useAsyncData } from '@/lib/useAsyncData';
@@ -44,12 +44,17 @@ async function favoriteShop() {
     return;
   }
   if (favoriteError.value) { await reloadFavorite(); return; }
-  if (favorited.value || favoriteBusy.value || checkingFavorite.value) return;
+  if (favoriteBusy.value || checkingFavorite.value) return;
   favoriteBusy.value = true;
   try {
-    await addFavorite({ targetId: merchant.value.id, targetType: 2 });
+    if (favorited.value) {
+      await removeFavorite({ targetId: merchant.value.id, targetType: 2 });
+      ElMessage.success('已取消收藏');
+    } else {
+      await addFavorite({ targetId: merchant.value.id, targetType: 2 });
+      ElMessage.success('已收藏店铺');
+    }
     await reloadFavorite();
-    ElMessage.success('已收藏店铺');
   } catch (err) {
     ElMessage.error(errText(err));
   } finally {
@@ -110,8 +115,8 @@ function goArea() {
             </el-tag>
           </div>
         </div>
-        <el-button type="primary" :icon="Star" :loading="favoriteBusy || checkingFavorite" :disabled="favorited" @click="favoriteShop">
-          {{ favoriteError ? '重新读取收藏状态' : favorited ? '已收藏' : '收藏店铺' }}
+        <el-button :type="favorited ? 'default' : 'primary'" :icon="Star" :loading="favoriteBusy || checkingFavorite" @click="favoriteShop">
+          {{ favoriteError ? '重新读取收藏状态' : favorited ? '取消收藏' : '收藏店铺' }}
         </el-button>
         <el-button type="primary" plain @click="goArea">看看这一带的美食</el-button>
       </section>

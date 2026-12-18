@@ -9,7 +9,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.campus.food.campusfood.dto.CancelOrderDTO;
 import com.campus.food.campusfood.dto.PlaceOrderDTO;
+import com.campus.food.campusfood.service.MerchantOrderService;
 import com.campus.food.campusfood.service.OrderService;
 import com.campus.food.campusfood.vo.MerchantOrderStatsVO;
 import com.campus.food.campusfood.vo.OrderDetailVO;
@@ -29,6 +31,9 @@ public class OrderController {
 
     @Autowired
     private OrderService orderService;
+
+    @Autowired
+    private MerchantOrderService merchantOrderService;
 
     /**
      * 详情页下单并 MOCK 支付。用户从 JWT 取；菜名单价由服务端查库。
@@ -66,24 +71,33 @@ public class OrderController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        return orderService.listMerchantOrders(status, page, size);
+        return merchantOrderService.listMerchantOrders(status, page, size);
+    }
+
+    // 商家订单统计：汇总、每日趋势、分类销量与热销菜品
+    @GetMapping("/merchant/orders/stats")
+    public MerchantOrderStatsVO getMerchantOrderStats(
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
+        return merchantOrderService.getMerchantOrderStats(from, to);
     }
 
     // 商家接单
     @PostMapping("/merchant/orders/{orderId}/accept")
     public void acceptOrder(@PathVariable("orderId") Long orderId) {
-        orderService.acceptOrder(orderId);
+        merchantOrderService.acceptOrder(orderId);
     }
 
     // 商家取消订单
     @PostMapping("/merchant/orders/{orderId}/cancel")
-    public void cancelOrder(@PathVariable("orderId") Long orderId) {
-        orderService.cancelOrder(orderId);
+    public void cancelOrder(@PathVariable("orderId") Long orderId,
+            @RequestBody(required = false) CancelOrderDTO dto) {
+        merchantOrderService.cancelOrder(orderId, dto == null ? null : dto.getReason());
     }
 
     // 商家完成订单
     @PostMapping("/merchant/orders/{orderId}/complete")
     public void completeOrder(@PathVariable("orderId") Long orderId) {
-        orderService.completeOrder(orderId);
+        merchantOrderService.completeOrder(orderId);
     }
 }

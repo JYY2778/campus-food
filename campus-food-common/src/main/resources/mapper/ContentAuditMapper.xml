@@ -3,6 +3,14 @@
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campus.food.campusfood.mapper.ContentAuditMapper">
 
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO content_audit (
+            content_type, content_id, submit_uid, title, snapshot, status, created_at
+        ) VALUES (
+            #{contentType}, #{contentId}, #{submitUid}, #{title}, #{snapshot}, #{status}, #{createdAt}
+        )
+    </insert>
+
     <sql id="filterWhere">
         <where>
             <if test="contentType != null">
