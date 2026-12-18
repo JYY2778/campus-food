@@ -28,6 +28,7 @@ export interface Campaign extends CampaignForm {
   status: number;
   participantCnt: number;
   orderCnt: number;
+  salesAmount: number;
 }
 export interface Audit {
   id: number;
@@ -66,6 +67,7 @@ export interface FriendPost {
   feedId: number;
   userId: number;
   nickname: string;
+  avatarUrl?: string | null;
   content: string;
   images: string[];
   createdAt: string;

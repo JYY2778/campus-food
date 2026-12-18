@@ -15,4 +15,24 @@
         </foreach>
         GROUP BY campaign_id
     </select>
+
+    <insert id="addOrderStat">
+        INSERT INTO campaign_stat (campaign_id, participant_cnt, order_cnt, sales_amount, stat_date)
+        VALUES (#{campaignId}, #{participantIncrement}, 1, #{salesAmount}, #{statDate})
+        ON DUPLICATE KEY UPDATE
+            participant_cnt = participant_cnt + VALUES(participant_cnt),
+            order_cnt = order_cnt + 1,
+            sales_amount = sales_amount + VALUES(sales_amount),
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+
+    <update id="subtractOrderStat">
+        UPDATE campaign_stat
+        SET participant_cnt = GREATEST(CAST(participant_cnt AS SIGNED) - #{participantDecrement}, 0),
+            order_cnt = GREATEST(CAST(order_cnt AS SIGNED) - 1, 0),
+            sales_amount = GREATEST(sales_amount - #{salesAmount}, 0.00),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE campaign_id = #{campaignId}
+          AND stat_date = #{statDate}
+    </update>
 </mapper>

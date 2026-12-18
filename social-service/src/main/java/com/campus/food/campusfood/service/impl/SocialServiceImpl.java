@@ -42,6 +42,7 @@ import com.campus.food.campusfood.mapper.FriendRequestMapper;
 import com.campus.food.campusfood.mapper.FriendshipMapper;
 import com.campus.food.campusfood.mapper.UserBlacklistMapper;
 import com.campus.food.campusfood.repository.ChatMessageRepository;
+import com.campus.food.campusfood.vo.PeerUnreadVO;
 import com.campus.food.campusfood.service.FriendshipService;
 import com.campus.food.campusfood.service.SocialService;
 import com.campus.food.campusfood.service.UserFeedPostService;
@@ -97,6 +98,9 @@ public class SocialServiceImpl implements SocialService {
     private static final int GROUP_ROLE_OWNER = 2;
     /** TEXT 正文最大字数，与契约 4.6.8 对齐 */
     private static final int TEXT_MAX_LENGTH = 1000;
+
+    /** 消息可撤回时限（分钟） */
+    private static final int RECALL_WINDOW_MINUTES = 2;
     /** 会话列表预览截断长度，对齐 {@code chat_session.last_msg_preview VARCHAR(255)} */
     private static final int PREVIEW_MAX_LENGTH = 255;
     /** 允许的消息类型 */
@@ -431,6 +435,7 @@ public class SocialServiceImpl implements SocialService {
             throw new BizException("好友ID不能为空");
         }
         friendshipService.deletePair(curId, friendId);
+        chatSessionMemberMapper.clearUnreadBetween(curId, friendId);
     }
 
     /**
@@ -505,7 +510,7 @@ public class SocialServiceImpl implements SocialService {
         if (total > 0) {
             // 同一页作者昵称/头像只查一次；Feign 失败时缓存 null，避免逐条重试
             Map<Long, UserInfo> authorCache = new HashMap<>();
-            for (UserFeedPost row : userFeedPostService.selectPublicPageByUserIds(friendIds, (p - 1) * s, s)) {
+            for (UserFeedPost row : userFeedPostService.selectPublicPageByUserIds(friendIds, com.campus.food.campusfood.util.PageUtils.offset(p, s), s)) {
                 list.add(toFriendFeedVo(row, authorCache));
             }
         }
@@ -742,7 +747,7 @@ public class SocialServiceImpl implements SocialService {
                     sessionId, cursor.getCreatedAt(), PageRequest.of(0, s));
         }
         // 同一页里对方昵称只 Feign 一次
-        Map<Long, String> nickCache = new HashMap<>();
+        Map<Long, UserInfo> nickCache = new HashMap<>();
         List<ChatMessageVO> list = new ArrayList<>();
         for (ChatMessage row : rows) {
             list.add(toMessageVo(row, curId, nickCache));
@@ -772,6 +777,9 @@ public class SocialServiceImpl implements SocialService {
             Long peerId = chatSessionMemberMapper.selectPeerUserId(sessionId, curId);
             if (peerId != null) {
                 assertNotBlocked(curId, peerId, false);
+                if (friendshipMapper.selectByUserIdAndFriendId(curId, peerId) <= 0) {
+                    throw new BizException("你们已不是好友，无法发送消息");
+                }
             }
         }
         if (dto == null || dto.getMsgType() == null || dto.getMsgType().isBlank()) {
@@ -810,9 +818,70 @@ public class SocialServiceImpl implements SocialService {
         chatMessageIndexMapper.insert(index);
         // ③ 刷新会话列表预览
         chatSessionMapper.updateLastMessage(sessionId, previewOf(msgType, content), now);
+        // ④ 仅私聊增加对方未读；群聊按接口契约不做未读计数
+        if (Integer.valueOf(SESSION_TYPE_PRIVATE).equals(session.getSessionType())) {
+            chatSessionMemberMapper.incrementUnread(sessionId, curId);
+        }
 
-        Map<Long, String> nickCache = new HashMap<>();
+        Map<Long, UserInfo> nickCache = new HashMap<>();
         return toMessageVo(saved, curId, nickCache);
+    }
+
+    @Override
+    public void recallMessage(Long sessionId, String msgId) {
+        Long curId = requireCurUserId();
+        requireSessionMember(sessionId, curId);
+        if (msgId == null || msgId.isBlank()) {
+            throw new BizException("消息不存在");
+        }
+        ChatMessage msg = chatMessageRepository.findById(msgId)
+                .orElseThrow(() -> new BizException("消息不存在"));
+        if (!sessionId.equals(msg.getSessionId())) {
+            throw new BizException("消息不存在");
+        }
+        if (!curId.equals(msg.getFromUserId())) {
+            throw new BizException("只能撤回自己发送的消息");
+        }
+        // 已撤回按幂等处理，重复点击不报错
+        if (Boolean.TRUE.equals(msg.getRecalled())) {
+            return;
+        }
+        if (msg.getCreatedAt() != null
+                && msg.getCreatedAt().isBefore(LocalDateTime.now().minusMinutes(RECALL_WINDOW_MINUTES))) {
+            throw new BizException("已超过可撤回时间（" + RECALL_WINDOW_MINUTES + " 分钟）");
+        }
+        msg.setRecalled(true);
+        msg.setRecalledAt(LocalDateTime.now());
+        msg.setContent("");
+        chatMessageRepository.save(msg);
+
+        // 撤回的是会话最后一条时，预览同步改为占位文案
+        // DATETIME 无小数秒且写库会四舍五入，这里允许 1 秒误差
+        ChatSession session = chatSessionMapper.selectById(sessionId);
+        if (session != null && session.getLastMsgAt() != null && msg.getCreatedAt() != null) {
+            LocalDateTime msgAt = msg.getCreatedAt().withNano(0);
+            LocalDateTime lastAt = session.getLastMsgAt();
+            if (!lastAt.isBefore(msgAt) && !lastAt.isAfter(msgAt.plusSeconds(1))) {
+                chatSessionMapper.updateLastMessage(sessionId, "[消息已撤回]", lastAt);
+            }
+        }
+    }
+
+    @Override
+    public void markSessionRead(Long sessionId) {
+        Long curId = requireCurUserId();
+        requireSessionMember(sessionId, curId);
+        chatSessionMemberMapper.markRead(sessionId, curId);
+    }
+
+    @Override
+    public int unreadTotal() {
+        return chatSessionMemberMapper.sumUnread(requireCurUserId());
+    }
+
+    @Override
+    public List<PeerUnreadVO> unreadByPeer() {
+        return chatSessionMemberMapper.selectUnreadByPeer(requireCurUserId());
     }
 
     /**
@@ -849,6 +918,7 @@ public class SocialServiceImpl implements SocialService {
         userBlacklistMapper.insert(row);
         // 从好友列表消失；Redis 关注集合由 deletePair 清理
         friendshipService.deletePair(curId, peerId);
+        chatSessionMemberMapper.clearUnreadBetween(curId, peerId);
         BlockResultVO vo = new BlockResultVO();
         vo.setUserId(peerId);
         vo.setBlocked(true);
@@ -1014,27 +1084,44 @@ public class SocialServiceImpl implements SocialService {
      * @param nickCache 本页对方昵称缓存，避免循环里反复 Feign
      * @return 列表 / 发送成功体
      */
-    private ChatMessageVO toMessageVo(ChatMessage row, Long curId, Map<Long, String> nickCache) {
+    private ChatMessageVO toMessageVo(ChatMessage row, Long curId, Map<Long, UserInfo> userCache) {
         ChatMessageVO vo = new ChatMessageVO();
         vo.setMsgId(row.getId());
         vo.setClientMsgId(row.getClientMsgId());
         vo.setSessionId(row.getSessionId());
         vo.setFromUserId(row.getFromUserId());
         vo.setMsgType(row.getMsgType());
-        vo.setContent(row.getContent());
+        vo.setRecalled(Boolean.TRUE.equals(row.getRecalled()));
+        if (Boolean.TRUE.equals(row.getRecalled())) {
+            vo.setContent("");
+        } else {
+            vo.setContent(row.getContent());
+        }
         vo.setCreatedAt(row.getCreatedAt());
         if (curId.equals(row.getFromUserId())) {
             vo.setFromNickname("我");
+            // 自己的头像由前端登录态提供，避免每页多做一次 Feign
+            vo.setFromAvatarUrl(null);
         } else {
-            vo.setFromNickname(nickCache.computeIfAbsent(row.getFromUserId(), id -> {
-                try {
-                    return loadUser(id).getNickname();
-                } catch (BizException e) {
-                    return "用户";
-                }
-            }));
+            UserInfo info = loadUserCached(row.getFromUserId(), userCache);
+            vo.setFromNickname(info == null ? "用户" : info.getNickname());
+            vo.setFromAvatarUrl(info == null ? null : info.getAvatarUrl());
         }
         return vo;
+    }
+
+    private UserInfo loadUserCached(Long userId, Map<Long, UserInfo> userCache) {
+        if (userCache.containsKey(userId)) {
+            return userCache.get(userId);
+        }
+        UserInfo info;
+        try {
+            info = loadUser(userId);
+        } catch (BizException e) {
+            info = null;
+        }
+        userCache.put(userId, info);
+        return info;
     }
 
     /**

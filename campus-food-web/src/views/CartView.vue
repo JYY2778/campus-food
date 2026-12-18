@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete } from '@element-plus/icons-vue';
 import { placeOrder } from '@/api/order';
 import { errText } from '@/api/http';
@@ -59,6 +59,12 @@ function retry() {
   });
 }
 
+function newToken() {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 async function submitCheckout() {
   const group = checkoutGroup.value;
   if (!group) return;
@@ -68,17 +74,13 @@ async function submitCheckout() {
   }
   submitting.value = true;
   try {
-    const token =
-      typeof crypto !== 'undefined' && 'randomUUID' in crypto
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const result = await placeOrder({
       items: group.items.map((item) => ({ foodId: item.foodId, quantity: item.quantity })),
       deliveryType: form.deliveryType,
       deliveryAddress: form.deliveryType === 2 ? form.address.trim() : undefined,
       remark: form.remark.trim() || undefined,
       payChannel: 'MOCK',
-      clientOrderToken: token,
+      clientOrderToken: newToken(),
     });
     cart.clearMerchant(group.merchantId).catch(() => {
       /* 后端下单时已清掉已结算项，这里失败也不影响订单 */
@@ -99,6 +101,66 @@ const checkoutAmount = computed(() =>
 const checkoutCount = computed(() =>
   (checkoutGroup.value?.items ?? []).reduce((sum, item) => sum + item.quantity, 0),
 );
+
+const buyingAll = ref(false);
+const availableItems = computed(() =>
+  cart.groups.flatMap((group) => group.items.filter((item) => item.available)),
+);
+const availableCount = computed(() =>
+  availableItems.value.reduce((sum, item) => sum + item.quantity, 0),
+);
+const availableAmount = computed(() =>
+  availableItems.value.reduce((sum, item) => sum + item.price * item.quantity, 0),
+);
+const hasBlockedShop = computed(() => cart.groups.some((group) => cart.hasUnavailable(group.merchantId)));
+
+async function buyAll() {
+  if (buyingAll.value) return;
+  const groups = cart.groups.filter(
+    (group) => group.items.length && !cart.hasUnavailable(group.merchantId),
+  );
+  if (!groups.length) {
+    ElMessage.warning('没有可结算的商品，请先移除下架或售罄的菜品');
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `将按店铺生成 ${groups.length} 个订单，共 ${availableCount.value} 件、${money(availableAmount.value)}；取餐方式默认到店自提，模拟支付。`,
+      '一键买单',
+      { confirmButtonText: '确认支付', cancelButtonText: '再想想', type: 'info' },
+    );
+  } catch {
+    return;
+  }
+
+  buyingAll.value = true;
+  const succeeded: string[] = [];
+  const failed: string[] = [];
+  for (const group of groups) {
+    try {
+      const result = await placeOrder({
+        items: group.items.map((item) => ({ foodId: item.foodId, quantity: item.quantity })),
+        deliveryType: 1,
+        payChannel: 'MOCK',
+        clientOrderToken: newToken(),
+      });
+      succeeded.push(`${group.shopName}（${result.orderNo}）`);
+    } catch (error) {
+      failed.push(`${group.shopName}：${errText(error)}`);
+    }
+  }
+  await cart.refresh().catch(() => {
+    /* 下单成功后服务端已清车，刷新失败不影响已生成订单 */
+  });
+  buyingAll.value = false;
+
+  if (succeeded.length) ElMessage.success(`已支付 ${succeeded.length} 个订单`);
+  if (failed.length) ElMessage.error(`未完成：${failed.join('；')}`);
+  if (hasBlockedShop.value) {
+    ElMessage.warning('含下架/售罄商品的店铺未参与本次买单，请处理后单独结算');
+  }
+  if (succeeded.length) router.push({ name: 'orders' });
+}
 </script>
 
 <template>
@@ -176,6 +238,28 @@ const checkoutCount = computed(() =>
       </footer>
     </section>
 
+    <div v-if="cart.items.length" class="cart-paybar">
+      <div class="cart-paybar__info">
+        <span>
+          可结算 <strong>{{ availableCount }}</strong> 件 · 合计
+          <strong>{{ money(availableAmount) }}</strong>
+        </span>
+        <span v-if="hasBlockedShop" class="cart-paybar__hint">
+          含下架/售罄商品的店铺不参与一键买单
+        </span>
+      </div>
+      <el-button
+        type="primary"
+        size="large"
+        class="cart-paybar__btn"
+        :loading="buyingAll"
+        :disabled="!availableCount"
+        @click="buyAll"
+      >
+        一键买单
+      </el-button>
+    </div>
+
     <el-dialog v-model="checkoutOpen" :title="`结算 · ${checkoutGroup?.shopName ?? ''}`" width="520px">
       <div class="checkout-summary">
         <p v-for="item in checkoutGroup?.items ?? []" :key="item.foodId">
@@ -220,6 +304,49 @@ const checkoutCount = computed(() =>
 </template>
 
 <style scoped>
+.cart-paybar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-md);
+}
+
+.cart-paybar__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.cart-paybar__info strong {
+  color: var(--brand-600);
+  font-size: 17px;
+}
+
+.cart-paybar__hint {
+  color: var(--gold);
+  font-size: 12px;
+}
+
+.cart-paybar__btn {
+  flex: none;
+  min-width: 132px;
+  height: 44px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+
 .cart-error {
   margin-bottom: 16px;
 }

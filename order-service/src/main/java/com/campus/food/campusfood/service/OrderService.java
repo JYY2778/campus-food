@@ -44,7 +44,7 @@ public interface OrderService {
 
     void acceptOrder(Long orderId);
 
-    void cancelOrder(Long orderId);
+    void cancelOrder(Long orderId, String reason);
 
     void completeOrder(Long orderId);
 }

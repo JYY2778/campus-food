@@ -53,4 +53,10 @@
         WHERE id = #{id}
     </update>
 
+    <update id="updateAuditStatus">
+        UPDATE review_reply
+        SET audit_status = #{auditStatus}
+        WHERE id = #{id}
+    </update>
+
 </mapper>

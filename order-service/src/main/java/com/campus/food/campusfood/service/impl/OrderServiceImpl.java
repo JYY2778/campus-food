@@ -32,11 +32,13 @@ import com.campus.food.campusfood.entity.OrderItem;
 import com.campus.food.campusfood.entity.PaymentRecord;
 import com.campus.food.campusfood.enums.FoodItemStatus;
 import com.campus.food.campusfood.exception.BizException;
+import com.campus.food.campusfood.mapper.CampaignStatMapper;
 import com.campus.food.campusfood.mapper.FoodItemMapper;
 import com.campus.food.campusfood.mapper.FoodOrderMapper;
 import com.campus.food.campusfood.mapper.MerchantMapper;
 import com.campus.food.campusfood.mapper.OrderItemMapper;
 import com.campus.food.campusfood.mapper.PaymentRecordMapper;
+import com.campus.food.campusfood.mapper.UserCartMapper;
 import com.campus.food.campusfood.service.OrderService;
 import com.campus.food.campusfood.vo.OrderDetailVO;
 import com.campus.food.campusfood.vo.OrderItemLineVO;
@@ -55,7 +57,6 @@ public class OrderServiceImpl implements OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderServiceImpl.class);
 
-    private static final int ROLE_USER = 1;
     private static final int ROLE_MERCHANT = 2;
 
     private static final int MERCHANT_AUDIT_PASS = 1;
@@ -68,6 +69,7 @@ public class OrderServiceImpl implements OrderService {
     private static final String PAY_WECHAT = "WECHAT";
     private static final String PAY_MOCK = "MOCK";
     private static final int PAY_STATUS_SUCCESS = 1;
+    private static final int PAY_STATUS_REFUND = 3;
 
     private static final int DELIVERY_PICKUP = 1;
     private static final int DELIVERY_TO_DORM = 2;
@@ -88,6 +90,8 @@ public class OrderServiceImpl implements OrderService {
     private final PaymentRecordMapper paymentRecordMapper;
     private final FoodItemMapper foodItemMapper;
     private final MerchantMapper merchantMapper;
+    private final UserCartMapper userCartMapper;
+    private final CampaignStatMapper campaignStatMapper;
     private final StringRedisTemplate stringRedisTemplate;
 
     /**
@@ -96,6 +100,8 @@ public class OrderServiceImpl implements OrderService {
      * @param paymentRecordMapper 支付记录
      * @param foodItemMapper      菜品（扣库存）
      * @param merchantMapper      店铺营业状态
+     * @param userCartMapper      下单后清空已结算的购物车项
+     * @param campaignStatMapper  营销活动效果统计
      * @param stringRedisTemplate 幂等令牌
      */
     @Autowired
@@ -105,6 +111,8 @@ public class OrderServiceImpl implements OrderService {
             FoodItemMapper foodItemMapper,
             MerchantMapper merchantMapper,
             MarketingCampaignMapper campaignMapper,
+            UserCartMapper userCartMapper,
+            CampaignStatMapper campaignStatMapper,
             StringRedisTemplate stringRedisTemplate) {
         this.campaignMapper = campaignMapper;
         this.foodOrderMapper = foodOrderMapper;
@@ -112,6 +120,8 @@ public class OrderServiceImpl implements OrderService {
         this.paymentRecordMapper = paymentRecordMapper;
         this.foodItemMapper = foodItemMapper;
         this.merchantMapper = merchantMapper;
+        this.userCartMapper = userCartMapper;
+        this.campaignStatMapper = campaignStatMapper;
         this.stringRedisTemplate = stringRedisTemplate;
     }
 
@@ -124,7 +134,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public OrderPlaceVO placeOrder(PlaceOrderDTO dto) {
-        Long userId = requireStudentUser("只有学生可以下单");
+        Long userId = requireLoginUser();
         validatePlaceOrder(dto);
 
         Map<Long, Integer> merged = mergeLines(dto.getItems());
@@ -195,6 +205,16 @@ public class OrderServiceImpl implements OrderService {
         pay.setPaidAt(now);
         paymentRecordMapper.insert(pay);
 
+        // 使用了活动的订单同步累加营销效果统计（按用户去重参与人数）。
+        if (order.getCampaignId() != null) {
+            int activeOrders = foodOrderMapper.countActiveCampaignOrders(order.getCampaignId(), userId);
+            campaignStatMapper.addOrderStat(order.getCampaignId(), now.toLocalDate(),
+                    activeOrders == 1 ? 1 : 0, order.getPayAmount());
+        }
+
+        // 下单成功后移除已结算的购物车项（购物车可能为空，删除无副作用）
+        userCartMapper.deleteByFoodIds(userId, new ArrayList<>(merged.keySet()));
+
         OrderPlaceVO vo = new OrderPlaceVO();
         vo.setOrderId(order.getId());
         vo.setOrderNo(orderNo);
@@ -229,16 +249,19 @@ public class OrderServiceImpl implements OrderService {
      * {@inheritDoc}
      *
      * <p>
-     * 只查当前学生自己的单，可按状态筛。
+     * 只查当前登录用户自己下的单，可按状态筛。
      */
     @Override
     public PageVO<OrderSummaryVO> listMyOrders(String status, Integer page, Integer size) {
-        Long userId = requireStudentUser("只有学生可以查看自己的订单");
-        String st = normalizeStatus(status);
+        Long userId = requireLoginUser();
+        // 学生端把 待接单+已接单 合并为「进行中」筛选
+        String st = "ONGOING".equalsIgnoreCase(status == null ? "" : status.trim())
+                ? "ONGOING"
+                : normalizeStatus(status);
         int p = (page == null || page < 1) ? DEFAULT_PAGE : page;
         int s = (size == null || size < 1) ? DEFAULT_SIZE : Math.min(size, MAX_PAGE_SIZE);
         int total = foodOrderMapper.countByUserId(userId, st);
-        List<FoodOrder> rows = foodOrderMapper.selectByUserId(userId, st, (p - 1) * s, s);
+        List<FoodOrder> rows = foodOrderMapper.selectByUserId(userId, st, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
         List<OrderSummaryVO> list = new ArrayList<>();
         for (FoodOrder row : rows) {
             list.add(toSummaryVo(row, loadShopName(row.getMerchantId())));
@@ -259,7 +282,7 @@ public class OrderServiceImpl implements OrderService {
      */
     @Override
     public OrderDetailVO getMyOrderDetail(Long orderId) {
-        Long userId = requireStudentUser("只有学生可以查看自己的订单");
+        Long userId = requireLoginUser();
         if (orderId == null) {
             throw new BizException("orderId 不能为空");
         }
@@ -319,6 +342,9 @@ public class OrderServiceImpl implements OrderService {
             FoodItem food = foodItemMapper.selectById(e.getKey());
             if (food == null) {
                 throw new BizException("商品不存在");
+            }
+            if (food.getPrice() == null || food.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new BizException("「" + food.getName() + "」价格异常，无法下单");
             }
             if (!Integer.valueOf(FoodItemStatus.ON_SHELF.getCode()).equals(food.getStatus())) {
                 throw new BizException("「" + food.getName() + "」已下架，无法下单");
@@ -432,19 +458,16 @@ public class OrderServiceImpl implements OrderService {
         return vo;
     }
 
-    private Long requireStudentUser(String message) {
+    /** 交易链路对所有已登录角色开放：学生、商家、管理员都可以购物与下单。 */
+    private Long requireLoginUser() {
         Long curId = UserContext.getUserId();
         if (curId == null) {
             throw new BizException("请先登录");
         }
-        Integer roleId = UserContext.getRoleId();
-        if (roleId == null || roleId != ROLE_USER) {
-            throw new BizException(message);
-        }
         return curId;
     }
 
-    private Long requireMerchantUser(String message) {
+    private List<Long> requireMerchantShopIds(String message) {
         Long curId = UserContext.getUserId();
         if (curId == null) {
             throw new BizException("请先登录");
@@ -456,12 +479,21 @@ public class OrderServiceImpl implements OrderService {
         if (shops == null || shops.isEmpty()) {
             throw new BizException("尚未入驻店铺");
         }
-        return shops.get(0).getId();
+        List<Long> ids = new ArrayList<>();
+        for (Merchant shop : shops) {
+            if (shop.getId() != null) {
+                ids.add(shop.getId());
+            }
+        }
+        if (ids.isEmpty()) {
+            throw new BizException("尚未入驻店铺");
+        }
+        return ids;
     }
 
-    /** 当前登录商家是否拥有该订单所属店铺。 */
-    private void assertMerchantOwnsOrder(Long merchantId, FoodOrder order) {
-        if (merchantId == null || order.getMerchantId() == null || !merchantId.equals(order.getMerchantId())) {
+    /** 当前登录商家是否拥有该订单所属店铺（支持同一店主名下多家店铺）。 */
+    private void assertMerchantOwnsOrder(List<Long> merchantIds, FoodOrder order) {
+        if (merchantIds == null || order.getMerchantId() == null || !merchantIds.contains(order.getMerchantId())) {
             throw new BizException("该订单不属于你的店铺");
         }
     }
@@ -480,12 +512,12 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public PageVO<OrderSummaryVO> listMerchantOrders(String status, Integer page, Integer size) {
-        Long merchantId = requireMerchantUser("只有商家可以查看订单");
+        List<Long> merchantIds = requireMerchantShopIds("只有商家可以查看订单");
         String st = normalizeStatus(status);
         int p = (page == null || page < 1) ? DEFAULT_PAGE : page;
         int s = (size == null || size < 1) ? DEFAULT_SIZE : Math.min(size, MAX_PAGE_SIZE);
-        int total = foodOrderMapper.countByMerchantId(merchantId, st);
-        List<FoodOrder> rows = foodOrderMapper.selectByMerchantId(merchantId, st, (p - 1) * s, s);
+        int total = foodOrderMapper.countByMerchantIds(merchantIds, st);
+        List<FoodOrder> rows = foodOrderMapper.selectByMerchantIds(merchantIds, st, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
         List<OrderSummaryVO> list = new ArrayList<>();
         for (FoodOrder row : rows) {
             list.add(toSummaryVo(row, loadShopName(row.getMerchantId())));
@@ -501,7 +533,7 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void acceptOrder(Long orderId) {
-        Long merchantId = requireMerchantUser("只有商家可以接单");
+        List<Long> merchantIds = requireMerchantShopIds("只有商家可以接单");
         if (orderId == null) {
             throw new BizException("orderId 不能为空");
         }
@@ -509,53 +541,60 @@ public class OrderServiceImpl implements OrderService {
         if (order == null) {
             throw new BizException("订单不存在");
         }
-        assertMerchantOwnsOrder(merchantId, order);
+        assertMerchantOwnsOrder(merchantIds, order);
         if (!STATUS_PAID.equals(order.getStatus())) {
             throw new BizException("只有待接单的已支付订单可以接单");
         }
-        FoodOrder update = new FoodOrder();
-        update.setId(orderId);
-        update.setStatus(STATUS_ACCEPTED);
-        update.setAcceptedAt(LocalDateTime.now());
-        if (foodOrderMapper.updateStatus(update) != 1) {
-            throw new BizException("接单失败");
+        if (foodOrderMapper.acceptIfPaid(orderId, LocalDateTime.now()) != 1) {
+            throw new BizException("只有待接单的已支付订单可以接单");
         }
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void cancelOrder(Long orderId) {
-        Long merchantId = requireMerchantUser("只有商家可以取消订单");
+    public void cancelOrder(Long orderId, String reason) {
+        List<Long> merchantIds = requireMerchantShopIds("只有商家可以取消订单");
         if (orderId == null) {
             throw new BizException("orderId 不能为空");
+        }
+        String normalizedReason = blankToNull(reason);
+        if (normalizedReason != null && normalizedReason.length() > MAX_REMARK_LEN) {
+            throw new BizException("取消原因不能超过 255 字");
         }
 
         FoodOrder order = foodOrderMapper.selectById(orderId);
         if (order == null) {
             throw new BizException("订单不存在");
         }
-        assertMerchantOwnsOrder(merchantId, order);
+        assertMerchantOwnsOrder(merchantIds, order);
         if (!STATUS_PAID.equals(order.getStatus())) {
             throw new BizException("商家已接单或订单已结束，无法拒单");
         }
 
-        FoodOrder update = new FoodOrder();
-        update.setId(orderId);
-        update.setStatus(STATUS_CANCELLED);
-        update.setCancelledAt(LocalDateTime.now());
-        if (foodOrderMapper.updateStatus(update) != 1) {
-            throw new BizException("取消失败");
+        // 带原状态条件的原子更新，避免并发取消重复回补库存。
+        LocalDateTime cancelledAt = LocalDateTime.now();
+        if (foodOrderMapper.cancelIfPaid(orderId, normalizedReason, cancelledAt) != 1) {
+            throw new BizException("商家已接单或订单已结束，无法拒单");
         }
 
         List<OrderItem> items = orderItemMapper.selectByOrderId(orderId);
         for (OrderItem item : items) {
             foodItemMapper.restoreStock(item.getFoodId(), item.getQuantity());
         }
+        paymentRecordMapper.updateStatusByOrderId(orderId, PAY_STATUS_REFUND);
+
+        // 取消后同步扣减原订单所属活动的效果统计。
+        if (order.getCampaignId() != null) {
+            int remainingActive = foodOrderMapper.countActiveCampaignOrders(order.getCampaignId(), order.getUserId());
+            LocalDateTime orderTime = order.getCreatedAt() != null ? order.getCreatedAt() : cancelledAt;
+            campaignStatMapper.subtractOrderStat(order.getCampaignId(), orderTime.toLocalDate(),
+                    remainingActive == 0 ? 1 : 0, order.getPayAmount());
+        }
     }
 
     @Override
     public void completeOrder(Long orderId) {
-        Long merchantId = requireMerchantUser("只有商家可以完成订单");
+        List<Long> merchantIds = requireMerchantShopIds("只有商家可以完成订单");
         if (orderId == null) {
             throw new BizException("orderId 不能为空");
         }
@@ -564,17 +603,13 @@ public class OrderServiceImpl implements OrderService {
         if (order == null) {
             throw new BizException("订单不存在");
         }
-        assertMerchantOwnsOrder(merchantId, order);
+        assertMerchantOwnsOrder(merchantIds, order);
         if (!STATUS_ACCEPTED.equals(order.getStatus())) {
             throw new BizException("只有已接单的订单可以完成");
         }
 
-        FoodOrder update = new FoodOrder();
-        update.setId(orderId);
-        update.setStatus(STATUS_COMPLETED);
-        update.setCompletedAt(LocalDateTime.now());
-        if (foodOrderMapper.updateStatus(update) != 1) {
-            throw new BizException("完成失败");
+        if (foodOrderMapper.completeIfAccepted(orderId, LocalDateTime.now()) != 1) {
+            throw new BizException("只有已接单的订单可以完成");
         }
     }
 }

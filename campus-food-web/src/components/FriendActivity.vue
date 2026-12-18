@@ -18,7 +18,7 @@ const { data, loading, error, reload } = useAsyncData(() => friendPosts(page.val
       <article v-for="post in data.list" :key="post.feedId" class="feed-item">
         <div class="feed-item__head">
           <div class="feed-author">
-            <span class="avatar-initial">{{ post.nickname.slice(0, 1) }}</span>
+            <el-avatar :size="38" :src="post.avatarUrl || undefined">{{ post.nickname.slice(0, 1) }}</el-avatar>
             <div class="feed-author__meta">
               <router-link class="feed-author__name" :to="`/people/${post.userId}`">
                 {{ post.nickname }}

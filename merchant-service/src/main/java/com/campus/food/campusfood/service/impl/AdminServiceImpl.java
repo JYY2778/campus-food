@@ -17,9 +17,12 @@ import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.feign.UserFeignClient;
 import com.campus.food.campusfood.feign.UserInfo;
 import com.campus.food.campusfood.mapper.ContentAuditMapper;
+import com.campus.food.campusfood.mapper.FoodReviewMapper;
 import com.campus.food.campusfood.mapper.MerchantMapper;
 import com.campus.food.campusfood.mapper.PlatformNoticeMapper;
+import com.campus.food.campusfood.mapper.ReviewReplyMapper;
 import com.campus.food.campusfood.mapper.StatsMapper;
+import com.campus.food.campusfood.mapper.UserFeedPostMapper;
 import com.campus.food.campusfood.service.AdminService;
 import com.campus.food.campusfood.vo.ContentAuditVO;
 import com.campus.food.campusfood.vo.NoticeVO;
@@ -30,6 +33,7 @@ import com.campus.food.campusfood.vo.UserStatusUpdateVO;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.nio.charset.StandardCharsets;
@@ -93,6 +97,15 @@ public class AdminServiceImpl implements AdminService {
 
     @Autowired
     private StatsMapper statsMapper;
+
+    @Autowired
+    private FoodReviewMapper foodReviewMapper;
+
+    @Autowired
+    private ReviewReplyMapper reviewReplyMapper;
+
+    @Autowired
+    private UserFeedPostMapper userFeedPostMapper;
 
     /** {@inheritDoc} */
     @Override
@@ -401,7 +414,7 @@ public class AdminServiceImpl implements AdminService {
         int total = contentAuditMapper.countByFilter(type, auditStatus);
         List<ContentAuditVO> list = new ArrayList<>();
         if (total > 0) {
-            List<ContentAudit> rows = contentAuditMapper.selectPageByFilter(type, auditStatus, (p - 1) * s, s);
+            List<ContentAudit> rows = contentAuditMapper.selectPageByFilter(type, auditStatus, com.campus.food.campusfood.util.PageUtils.offset(p, s), s);
             if (rows != null) {
                 for (ContentAudit row : rows) {
                     list.add(toContentAuditVo(row));
@@ -422,6 +435,7 @@ public class AdminServiceImpl implements AdminService {
      * <p>允许改判：重复审核覆盖结论并刷新审核人与时间。
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ContentAuditVO auditContent(Long id, ContentAuditUpdateDTO dto) {
         if (id == null) {
             throw new BizException("审核单 ID 不能为空");
@@ -452,6 +466,15 @@ public class AdminServiceImpl implements AdminService {
         int rows = contentAuditMapper.updateAudit(id, status, auditorId, reason, LocalDateTime.now());
         if (rows <= 0) {
             throw new BizException("审核失败");
+        }
+        // 事后监管：审核结论同步到被审核内容，驳回后用户端不再展示，改判通过可恢复展示。
+        switch (existing.getContentType()) {
+            case "REVIEW" -> foodReviewMapper.updateAuditStatus(existing.getContentId(), status);
+            case "REPLY" -> reviewReplyMapper.updateAuditStatus(existing.getContentId(), status);
+            case "FEED" -> userFeedPostMapper.updateAuditStatus(existing.getContentId(), status);
+            default -> {
+                // MERCHANT_INFO / IMAGE 暂无独立业务表，仅保存审核结论。
+            }
         }
         return toContentAuditVo(contentAuditMapper.selectById(id));
     }

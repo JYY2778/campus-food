@@ -110,6 +110,31 @@ public interface SocialService {
     ChatMessageVO sendMessage(Long sessionId, SendMessageDTO dto);
 
     /**
+     * 撤回自己发送的消息（2 分钟内，幂等）。撤回后保留占位，正文清空。
+     *
+     * @param sessionId 会话 ID
+     * @param msgId     Mongo 消息 ID
+     */
+    void recallMessage(Long sessionId, String msgId);
+
+    /**
+     * 进入会话后把自己的未读数清零。
+     *
+     * @param sessionId 会话 ID
+     */
+    void markSessionRead(Long sessionId);
+
+    /**
+     * 当前用户全部会话的未读总数，用于侧栏角标。
+     */
+    int unreadTotal();
+
+    /**
+     * 有未读的私聊会话（按对方用户聚合），用于好友列表红点。
+     */
+    List<com.campus.food.campusfood.vo.PeerUnreadVO> unreadByPeer();
+
+    /**
      * 当前用户好友公开发布的动态，时间倒序分页。
      *
      * <p>只含 {@code privacy=1} 且发布者是自己好友的动态，不含自己的；

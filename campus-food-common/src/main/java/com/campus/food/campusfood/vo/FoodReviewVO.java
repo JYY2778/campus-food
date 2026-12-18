@@ -24,6 +24,9 @@ public class FoodReviewVO {
     /** 评价人昵称 */
     private String nickname;
 
+    /** 评价人头像，供用户端评论区展示 */
+    private String avatarUrl;
+
     /** 被评价的美食 ID */
     private Long foodId;
 

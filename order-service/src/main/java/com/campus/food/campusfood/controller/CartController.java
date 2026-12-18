@@ -19,7 +19,7 @@ import com.campus.food.campusfood.service.CartService;
 import com.campus.food.campusfood.vo.CartItemVO;
 
 /**
- * 购物车接口，路径 {@code /order/cart}。仅学生角色可使用。
+ * 购物车接口，路径 {@code /order/cart}。所有登录角色均可使用。
  *
  * @author yang
  * @since 2026-12-10

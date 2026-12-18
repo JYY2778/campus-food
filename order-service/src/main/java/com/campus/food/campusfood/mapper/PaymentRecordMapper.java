@@ -29,4 +29,13 @@ public interface PaymentRecordMapper {
      * @return 支付记录；没有返回 null
      */
     PaymentRecord selectLatestByOrderId(@Param("orderId") Long orderId);
+
+    /**
+     * 订单取消时把已成功的模拟支付记录改为退款状态。
+     *
+     * @param orderId 订单 ID
+     * @param status  目标支付状态
+     * @return 影响行数
+     */
+    int updateStatusByOrderId(@Param("orderId") Long orderId, @Param("status") Integer status);
 }

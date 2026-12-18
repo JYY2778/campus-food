@@ -91,6 +91,14 @@ const form = reactive<ProfileForm>({
   privacyFeed: 1,
   privacyAddFriend: 1,
 });
+const avatarPreviewFailed = ref(false);
+
+watch(
+  () => form.avatarUrl,
+  () => {
+    avatarPreviewFailed.value = false;
+  },
+);
 
 const profileRules: FormRules = {
   nickname: [
@@ -393,7 +401,12 @@ loadReminders();
         <div v-loading="profileLoading" class="card card--pad">
           <div v-if="profile" class="profile-summary">
             <div class="profile-summary__avatar">
-              <img v-if="form.avatarUrl.trim()" :src="form.avatarUrl.trim()" alt="头像预览" />
+              <img
+                v-if="form.avatarUrl.trim() && !avatarPreviewFailed"
+                :src="form.avatarUrl.trim()"
+                alt="头像预览"
+                @error="avatarPreviewFailed = true"
+              />
               <template v-else>{{ initial }}</template>
             </div>
             <div class="profile-summary__main">
@@ -639,6 +652,8 @@ loadReminders();
                 :src="image"
                 :alt="`动态图片 ${index + 1}`"
                 :seed="`${feed.feedId}-${index}`"
+                :preview-src-list="feed.images"
+                :preview-index="index"
               />
             </div>
             <div class="feed-item__foot">

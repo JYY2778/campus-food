@@ -43,13 +43,23 @@ function selectStatus(value: string) {
 }
 
 async function act(order: OrderSummaryVO, action: 'accept' | 'cancel' | 'complete') {
+  let cancelReason = '';
   if (action === 'cancel') {
     try {
-      await ElMessageBox.confirm(`确定取消订单 ${order.orderNo} 吗？`, '取消订单', {
+      const result = await ElMessageBox.prompt(`取消后库存将回补，确定取消订单 ${order.orderNo} 吗？`, '取消订单', {
         type: 'warning',
         confirmButtonText: '确认取消',
         cancelButtonText: '再想想',
+        inputType: 'textarea',
+        inputPlaceholder: '请填写取消原因（必填，最多 255 字）',
+        inputValidator: (value: string) => {
+          const text = (value ?? '').trim();
+          if (!text) return '请填写取消原因';
+          if (text.length > 255) return '取消原因不能超过 255 字';
+          return true;
+        },
       });
+      cancelReason = (result.value ?? '').trim();
     } catch {
       return;
     }
@@ -59,7 +69,7 @@ async function act(order: OrderSummaryVO, action: 'accept' | 'cancel' | 'complet
   actingAction.value = action;
   try {
     if (action === 'accept') await acceptOrder(order.orderId);
-    if (action === 'cancel') await cancelOrder(order.orderId);
+    if (action === 'cancel') await cancelOrder(order.orderId, cancelReason);
     if (action === 'complete') await completeOrder(order.orderId);
     ElMessage.success(action === 'accept' ? '已接单' : action === 'cancel' ? '订单已取消' : '订单已完成');
     await load();
@@ -152,7 +162,7 @@ async function act(order: OrderSummaryVO, action: 'accept' | 'cancel' | 'complet
               完成订单
             </el-button>
             <el-button
-              v-if="order.status === 'PAID' || order.status === 'ACCEPTED'"
+              v-if="order.status === 'PAID'"
               size="small"
               type="danger"
               plain

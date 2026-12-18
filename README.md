@@ -53,6 +53,8 @@ npm run dev
 
 已有演示库可在目标库单独执行 `sql/patch_demo_campaign_banner.sql`，将原始满 30 减 5 活动延至 2027-01-20 当日结束，并恢复菜品和店铺首页轮播。
 
+已有演示库还需执行 `sql/patch_feed_audit_status.sql`，为 `user_feed_post` 补充 `audit_status` 列；新建库已包含在根目录建表语句中。
+
 ### 注册验证码
 
 user-service 通过 Brevo 投递验证码。启动服务前设置环境变量 `BREVO_API_KEY`，邮箱渠道设置已验证的 `BREVO_EMAIL_SENDER`，短信渠道设置已开通的 `BREVO_SMS_SENDER`。本地联调可通过 `app.verification.base-url` 指向兼容的测试接收器。验证码有效期为 5 分钟。
@@ -78,6 +80,6 @@ user-service 通过 Brevo 投递验证码。启动服务前设置环境变量 `B
 
 ## 运行配置
 
-本地运行默认使用内置的演示数据库密码与 JWT 密钥；如本机 MySQL root 密码不同，设置 CAMPUS_DB_PASSWORD 覆盖；部署到共享环境时设置 CAMPUS_JWT_SECRET（至少 32 字节随机值，各服务相同）。
+本地运行默认使用内置的演示数据库密码与 JWT 密钥；如本机 MySQL root 密码不同，设置 CAMPUS_DB_PASSWORD 覆盖；部署到共享环境时设置 CAMPUS_JWT_SECRET（至少 32 字节随机值，各服务相同）。服务间 `/internal/**` 接口需要 `X-Internal-Token` 请求头（默认本地开发令牌，Feign 会自动携带；共享环境可通过 `APP_INTERNAL_TOKEN` 覆盖）。
 
 原项目来源：https://github.com/Qder/campus-food 。此仓库保存更新后的校园美食平台。

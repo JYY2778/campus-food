@@ -44,6 +44,12 @@ public class MealActivityVO {
 
     private Integer status;
 
+    /** 取消原因，仅已取消时有值 */
+    private String cancelReason;
+
+    /** 取消时间，仅已取消时有值 */
+    private LocalDateTime cancelledAt;
+
     /** 当前用户是否已报名；未登录为 false */
     private Boolean joined;
 
