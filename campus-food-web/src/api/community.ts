@@ -38,12 +38,6 @@ export interface Audit {
   auditStatus: number;
   auditRemark?: string;
 }
-export interface Stats {
-  userCount: number;
-  merchantCount: number;
-  orderCount: number;
-  payAmount: number;
-}
 export interface Reply {
   id: number;
   nickname: string;
@@ -146,9 +140,6 @@ export async function audit(id: number, auditStatus: number, reason: string) {
 }
 export async function setUserStatus(id: number, status: number, reason: string) {
   await http.put(`/admin/users/${id}/status`, { status, reason });
-}
-export async function stats() {
-  return (await http.get<Stats>('/admin/stats/overview')).data;
 }
 export async function exportStats(from: string, to: string) {
   return (await http.get<Blob>('/admin/stats/daily/export', { params: { from, to }, responseType: 'blob' }))

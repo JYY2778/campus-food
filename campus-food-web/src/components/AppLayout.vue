@@ -8,7 +8,6 @@ import {
   Bowl,
   Calendar,
   ChatDotRound,
-  DataAnalysis,
   House,
   List,
   MagicStick,

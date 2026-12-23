@@ -512,7 +512,7 @@ public class SocialChatService {
         ChatSessionMember member = new ChatSessionMember();
         member.setSessionId(sessionId);
         member.setUserId(userId);
-        // 未读加减本期不做，建会话一律 0
+        // 新成员加入会话时未读数为 0
         member.setUnreadCount(0);
         chatSessionMemberMapper.insert(member);
     }
@@ -575,7 +575,7 @@ public class SocialChatService {
     }
 
     /**
-     * 双向拉黑都禁止建会话 / 发信。黑名单 CRUD 本期没有，表里有数据仍拦截。
+     * 双向拉黑都禁止建会话 / 发信。
      *
      * @param me        当前用户
      * @param peer      对方

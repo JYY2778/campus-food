@@ -13,8 +13,8 @@
 |------|------|
 | [校园美食平台完整接口文档.md](./校园美食平台完整接口文档.md) | **唯一接口契约** |
 | [frontend/README.md](./frontend/README.md) | 环境、三端、已实现路径、页面对照 |
-| [frontend/types.ts](./frontend/types.ts) | 可拷进前端项目的类型 |
-| [frontend/http-client.example.ts](./frontend/http-client.example.ts) | Axios 示例 |
+| [前端类型源码](../campus-food-web/src/types.ts) | 当前前端实际使用的 TypeScript 类型 |
+| [HTTP 客户端实现](../campus-food-web/src/api/http.ts) | 当前前端实际的 Axios 封装（Token、401 处理） |
 
 ## 后端
 
@@ -34,7 +34,7 @@
 
 - 对外 API（Gateway）：`http://localhost:8080`
 - Eureka：`http://localhost:8761`
-- 各微服务直连：user **8081**、food **8082**、merchant **8083**、social **8084**（详见仓库根 [README.md](../README.md)）
+- 各微服务直连：user **8081**、food **8082**、merchant **8083**、social **8084**、order **8085**（详见仓库根 [README.md](../README.md)）
 - 数据库：`campus_food`（见各服务 `*/src/main/resources/application.yml`）
 
 ## 数据库脚本

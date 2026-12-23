@@ -103,12 +103,6 @@
           AND deleted = 0
     </update>
 
-    <update id="logicalDeleteById">
-        UPDATE sys_user
-        SET deleted = 1
-        WHERE id = #{id}
-    </update>
-
     <update id="updateStatus">
         UPDATE sys_user
         SET status = #{status}

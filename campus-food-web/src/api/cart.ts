@@ -19,11 +19,6 @@ export async function fetchCart(): Promise<CartItemVO[]> {
   return data;
 }
 
-export async function fetchCartCount(): Promise<number> {
-  const { data } = await http.get<number>('/order/cart/count');
-  return data;
-}
-
 export async function addCartItem(payload: {
   foodId: number;
   quantity?: number;

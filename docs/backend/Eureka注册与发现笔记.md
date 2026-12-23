@@ -6,7 +6,7 @@
 
 ## 1. 要解决什么问题
 
-拆成多个进程之后（用户 8081、美食 8082、商家 8083），调用方不能写死 `localhost:8081`：端口会变、机器会变。
+拆成多个进程之后（用户 8081、美食 8082、商家 8083、社交 8084、订单 8085），调用方不能写死 `localhost:8081`：端口会变、机器会变。
 
 约定：
 
@@ -25,6 +25,8 @@
 | `user-service` | `user-service` | 8081 |
 | `food-service` | `food-service` | 8082 |
 | `merchant-service` | `merchant-service` | 8083 |
+| `social-service` | `social-service` | 8084 |
+| `order-service` | `order-service` | 8085 |
 
 ---
 
@@ -92,7 +94,7 @@ eureka:
       defaultZone: http://localhost:8761/eureka/
 ```
 
-`food-service`、`merchant-service`、`api-gateway` 同样指向 `8761`，只是 `name` 和 `port` 不同。
+`food-service`、`merchant-service`、`social-service`、`order-service`、`api-gateway` 同样指向 `8761`，只是 `name` 和 `port` 不同。
 
 ### 2.3 业务服务到底是怎么注册的（yml 干什么）
 

@@ -52,21 +52,6 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
-/** 接口时间转 datetime-local 输入框的值 */
-export function toDateTimeInput(value: string | null | undefined): string {
-  const d = parse(value);
-  if (!d) return '';
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-export const ORDER_STATUS: Record<string, { label: string; tone: string }> = {
-  PENDING_PAY: { label: '待支付', tone: 'gold' },
-  PAID: { label: '待接单', tone: 'orange' },
-  ACCEPTED: { label: '已接单', tone: 'blue' },
-  COMPLETED: { label: '已完成', tone: 'green' },
-  CANCELLED: { label: '已取消', tone: 'gray' },
-};
-
 export const ORDER_STATUS_OPTIONS = [
   { value: '', label: '全部订单' },
   { value: 'PAID', label: '待接单' },
@@ -83,21 +68,6 @@ export const ORDER_STATUS_USER_OPTIONS = [
   { value: 'CANCELLED', label: '已取消' },
 ];
 
-export const MEAL_STATUS: Record<number, { label: string; tone: string }> = {
-  0: { label: '报名中', tone: 'green' },
-  1: { label: '已满员', tone: 'gold' },
-  2: { label: '进行中', tone: 'blue' },
-  3: { label: '已结束', tone: 'gray' },
-  4: { label: '已取消', tone: 'red' },
-};
-
-export const AUDIT_STATUS: Record<number, { label: string; tone: string }> = {
-  0: { label: '待审核', tone: 'gold' },
-  1: { label: '已通过', tone: 'green' },
-  2: { label: '已驳回', tone: 'red' },
-  3: { label: '已取消资格', tone: 'gray' },
-};
-
 export const SHOP_STATUS: Record<number, string> = {
   0: '未开业',
   1: '营业中',
@@ -108,25 +78,6 @@ export const DELIVERY_LABEL: Record<number, string> = {
   1: '到店自提',
   2: '配送到寝',
 };
-
-export const ROLE_NAME: Record<number, string> = {
-  1: '学生',
-  2: '商家',
-  3: '管理员',
-};
-
-export const PRIVACY_LABEL: Record<number, string> = {
-  0: '仅自己可见',
-  1: '公开',
-};
-
-export const GENDER_LABEL: Record<number, string> = {
-  0: '保密',
-  1: '男',
-  2: '女',
-};
-
-export const NOT_IMPLEMENTED = '该功能接口还没做，先留页面占位';
 
 /** 把逗号分隔的标签串转数组（tasteTags / dislikeIngredients / recommendTags） */
 export function splitTags(text: string | null | undefined): string[] {

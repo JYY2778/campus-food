@@ -13,7 +13,7 @@
     <version>0.0.1-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>campus-food</name>
-    <description>校园美食：父工程（单体 + 微服务骨架）</description>
+    <description>校园美食平台多模块微服务父工程</description>
 
     <modules>
         <module>campus-food-common</module>

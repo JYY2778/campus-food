@@ -28,7 +28,7 @@ npm run dev
 | `user-service` | `com.campus.food.user.UserServiceApplication` | **8081** | 登录、资料、收藏/提醒/动态；`/internal/**` 仅服务间 Feign |
 | `food-service` | `com.campus.food.food.FoodServiceApplication` | **8082** | 美食浏览、评价、推荐（Redis：列表/搜索缓存、浏览历史） |
 | `merchant-service` | `com.campus.food.merchant.MerchantServiceApplication` | **8083** | 商家入驻、菜品、管理端审核 |
-| `social-service` | `com.campus.food.social.SocialServiceApplication` | **8084** | 好友、拉黑、私聊（Mongo）、拼单约饭 |
+| `social-service` | `com.campus.food.social.SocialServiceApplication` | **8084** | 好友、拉黑、私聊/群聊（Mongo）、拼单约饭 |
 | `order-service` | `com.campus.food.order.OrderServiceApplication` | **8085** | 下单支付、用户查单、商家接单/拒单/完成 |
 | `api-gateway` | `com.campus.food.gateway.ApiGatewayApplication` | **8080** | **对外统一入口**（前端 / Apifox 默认打这个） |
 
@@ -43,7 +43,7 @@ npm run dev
 - JDK 17  
 - MySQL：库名 `campus_food`，直接执行根目录 [建表语句.sql](./建表语句.sql)（唯一 SQL 文件，已包含建表、演示数据和全部字段/数据补丁）
 - Redis：`localhost:6379`（food 浏览历史；social 好友关系；order 下单幂等。未启动时订单幂等会降级，其它依赖 Redis 的接口可能失败）
-- MongoDB：`mongodb://localhost:27017/campus_food_chat`（私聊消息正文；会话元数据仍在 MySQL）
+- MongoDB：`mongodb://localhost:27017/campus_food_chat`（私聊/群聊消息正文；会话元数据仍在 MySQL）
 
 ### 2. 配置
 

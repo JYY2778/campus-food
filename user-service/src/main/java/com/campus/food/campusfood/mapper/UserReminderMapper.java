@@ -1,7 +1,5 @@
 package com.campus.food.campusfood.mapper;
 
-import java.util.List;
-
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -15,14 +13,6 @@ import com.campus.food.campusfood.entity.UserReminder;
  */
 @Mapper
 public interface UserReminderMapper {
-
-    /**
-     * 查询当前用户全部提醒行。
-     *
-     * @param userId 用户 ID
-     * @return 行列表；无数据返回空列表
-     */
-    List<UserReminder> selectByUserId(@Param("userId") Long userId);
 
     /**
      * 按用户 + 类型取一条（表无唯一键，取 id 最小的一行）。

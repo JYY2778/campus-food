@@ -109,7 +109,6 @@ const profileRules: FormRules = {
 
 const initial = computed(() => (profile.value?.nickname ?? auth.user?.nickname ?? '同学').slice(0, 1));
 const tasteTagList = computed(() => splitTags(profile.value?.tasteTags));
-const dislikeList = computed(() => splitTags(profile.value?.dislikeIngredients));
 
 const privacyFeedOn = computed({
   get: () => form.privacyFeed === 1,

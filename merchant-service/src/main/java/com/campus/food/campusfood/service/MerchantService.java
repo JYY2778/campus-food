@@ -32,14 +32,6 @@ public interface MerchantService {
     int deleteById(Long id);
 
     /**
-     * 按店主用户 ID 查询其名下未删除的店铺。
-     *
-     * @param ownerUserId 店主用户 ID，为 null 时返回空列表
-     * @return 店铺列表，无数据时为空列表
-     */
-    List<Merchant> selectByOwnerUserId(Long ownerUserId);
-
-    /**
      * 按名称、地址、审核状态、经营状态查询未删除店铺。
      *
      * @param merchantQueryDTO 查询条件，可为 null，字段均可空
@@ -70,15 +62,6 @@ public interface MerchantService {
      * @throws com.campus.food.campusfood.exception.BizException 未登录、主键为空、店铺不存在、无权操作或更新失败时
      */
     int update(Merchant merchant);
-
-    /**
-     * 用户端店铺详情。须审核通过且营业中，避免未开业店铺被浏览。
-     *
-     * @param id 店铺 ID，不能为空
-     * @return 可见店铺
-     * @throws com.campus.food.campusfood.exception.BizException 店铺不存在、未审核通过或未营业时
-     */
-    Merchant getVisibleById(Long id);
 
     /**
      * 当前登录用户名下的店铺。

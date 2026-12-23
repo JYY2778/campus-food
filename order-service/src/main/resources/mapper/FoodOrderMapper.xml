@@ -30,19 +30,6 @@
         WHERE id = #{id}
     </select>
 
-    <update id="updateStatus" parameterType="com.campus.food.campusfood.entity.FoodOrder">
-        UPDATE food_order
-        <set>
-            <if test="status != null">status = #{status},</if>
-            <if test="paidAt != null">paid_at = #{paidAt},</if>
-            <if test="acceptedAt != null">accepted_at = #{acceptedAt},</if>
-            <if test="completedAt != null">completed_at = #{completedAt},</if>
-            <if test="cancelledAt != null">cancelled_at = #{cancelledAt},</if>
-            <if test="cancelReason != null">cancel_reason = #{cancelReason},</if>
-        </set>
-        WHERE id = #{id}
-    </update>
-
     <update id="cancelIfPaid">
         UPDATE food_order
         SET status = 'CANCELLED',
@@ -98,27 +85,6 @@
                 <when test='status == "ONGOING"'>AND status IN ('PAID', 'ACCEPTED')</when>
                 <otherwise>AND status = #{status}</otherwise>
             </choose>
-        </if>
-        ORDER BY created_at DESC
-        LIMIT #{offset}, #{size}
-    </select>
-
-    <select id="countByMerchantId" resultType="int">
-        SELECT COUNT(*)
-        FROM food_order
-        WHERE merchant_id = #{merchantId}
-        <if test="status != null and status != ''">
-            AND status = #{status}
-        </if>
-    </select>
-
-    <select id="selectByMerchantId" resultType="com.campus.food.campusfood.entity.FoodOrder">
-        SELECT
-        <include refid="Base_Column_List"/>
-        FROM food_order
-        WHERE merchant_id = #{merchantId}
-        <if test="status != null and status != ''">
-            AND status = #{status}
         </if>
         ORDER BY created_at DESC
         LIMIT #{offset}, #{size}

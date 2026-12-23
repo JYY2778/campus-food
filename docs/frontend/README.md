@@ -6,12 +6,12 @@
 
 每条接口都有：路径、要不要登录、请求 JSON、返回 JSON、标题上的 **已实现 / 还没做**。字段名按文档原样发、原样收。
 
-本目录另外两份可拷进前端工程：
+前端实际实现位于仓库的 `campus-food-web/`：
 
 | 文件 | 用途 |
 |------|------|
-| [types.ts](./types.ts) | 和文档同一套 TypeScript 类型 |
-| [http-client.example.ts](./http-client.example.ts) | Axios：带 Token、处理 401 |
+| [src/types.ts](../../campus-food-web/src/types.ts) | 当前前端使用的 TypeScript 类型 |
+| [src/api/http.ts](../../campus-food-web/src/api/http.ts) | Axios 封装：带 Token、处理 401 |
 
 类型和文档打架时，**以接口文档为准**。
 

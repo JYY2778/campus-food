@@ -5,7 +5,6 @@ import type {
   Merchant,
   MerchantCreateDTO,
   MerchantFoodSaveDTO,
-  MerchantQueryDTO,
   PageVO,
 } from '@/types';
 
@@ -47,12 +46,6 @@ export async function deleteMerchant(id: number): Promise<number> {
   return data;
 }
 
-/** 条件筛店：分页字段叫 pageNum / pageSize，返回数组 */
-export async function listMerchantsByCondition(dto: MerchantQueryDTO): Promise<Merchant[]> {
-  const { data } = await http.post<Merchant[]>('/merchant/listByCondition', dto);
-  return data;
-}
-
 export async function saveFood(dto: MerchantFoodSaveDTO): Promise<number> {
   const { data } = await http.post<number>('/merchant/foods/save', dto);
   return data;
@@ -82,11 +75,6 @@ export async function getMyFoods(params: {
   merchantId?: number;
 }): Promise<PageVO<FoodItemVO>> {
   const { data } = await http.get<PageVO<FoodItemVO>>('/merchant/foods/mine', { params });
-  return data;
-}
-
-export async function getMyFood(id: number): Promise<FoodItemVO> {
-  const { data } = await http.get<FoodItemVO>(`/merchant/foods/${id}`);
   return data;
 }
 

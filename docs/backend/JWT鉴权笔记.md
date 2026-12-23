@@ -172,6 +172,5 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
 - 退出时 Redis 黑名单
 - Gateway 统一鉴权
 - 注册成功后立刻签发 Token
-- `sys_login_log`、更新 `last_login_at`
 
 当前最小闭环：**登录拿 Token → 拦截器校验 → UserContext 给业务用**。

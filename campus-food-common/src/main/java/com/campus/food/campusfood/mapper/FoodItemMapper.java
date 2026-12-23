@@ -114,18 +114,6 @@ public interface FoodItemMapper {
 
 
     /**
-     * 按商户ID查询美食。
-     *
-     * @param merchantId 商户ID
-     * @param offset     起始偏移量
-     * @param size       每页条数
-     * @return 美食列表；无数据返回空列表
-     */
-    List<FoodItem> selectByMerchantId(@Param("merchantId") Long merchantId,
-                                      @Param("offset") int offset,
-                                      @Param("size") int size);
-
-    /**
      * 统计店主名下菜品数（未逻辑删除）。
      *
      * @param ownerUserId 店主用户 ID

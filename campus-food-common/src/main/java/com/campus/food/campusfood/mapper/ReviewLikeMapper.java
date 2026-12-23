@@ -31,11 +31,4 @@ public interface ReviewLikeMapper {
     int deleteByReviewAndUser(@Param("reviewId") Long reviewId,
                               @Param("userId") Long userId);
 
-    /**
-     * 统计某评价的点赞记录数。
-     *
-     * @param reviewId 评价 ID
-     * @return 点赞记录条数
-     */
-    int countByReviewId(@Param("reviewId") Long reviewId);
 }

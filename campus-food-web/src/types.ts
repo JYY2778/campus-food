@@ -280,10 +280,6 @@ export interface ChatMessagePageVO {
   list: ChatMessageVO[];
 }
 
-export interface BlockUserDTO {
-  userId: number;
-}
-
 export interface BlockResultVO {
   userId: number;
   blocked: boolean;
@@ -417,15 +413,6 @@ export interface Merchant {
   deleted?: number;
 }
 
-export interface MerchantQueryDTO {
-  shopName?: string;
-  shopAddress?: string;
-  auditStatus?: number;
-  status?: number;
-  pageNum?: number;
-  pageSize?: number;
-}
-
 export interface MerchantFoodSaveDTO {
   id?: number;
   name: string;
@@ -447,10 +434,6 @@ export interface MerchantCreateDTO {
   logoUrl: string;
   description: string;
   licenseImgUrl: string;
-}
-
-export interface MerchantRejectDTO {
-  reason: string;
 }
 
 export interface UserListVO {
