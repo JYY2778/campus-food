@@ -132,14 +132,6 @@
           AND m.audit_status = 1
           AND m.status = 1
     </select>
-    <select id="selectByMerchantId" resultType="com.campus.food.campusfood.entity.FoodItem">
-        SELECT
-        <include refid="Base_Column_List" />
-        FROM food_item
-        WHERE merchant_id = #{merchantId}
-          AND deleted = 0
-    </select>
-
     <sql id="Owner_Food_From">
         FROM food_item f
         INNER JOIN merchant m ON m.id = f.merchant_id AND m.deleted = 0

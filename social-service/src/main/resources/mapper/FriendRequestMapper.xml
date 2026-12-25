@@ -25,32 +25,12 @@
         WHERE id = #{id}
     </update>
 
-    <delete id="delete" parameterType="java.lang.Long">
-        DELETE FROM friend_request
-        WHERE id = #{id}
-    </delete>
-
     <select id="selectById" parameterType="java.lang.Long"
             resultType="com.campus.food.campusfood.entity.FriendRequest">
         SELECT
         <include refid="Base_Column_List"/>
         FROM friend_request
         WHERE id = #{id}
-    </select>
-
-    <select id="selectByUserId" parameterType="java.lang.Long"
-            resultType="com.campus.food.campusfood.entity.FriendRequest">
-        SELECT
-        <include refid="Base_Column_List"/>
-        FROM friend_request
-        WHERE from_user_id = #{userId}
-           OR to_user_id = #{userId}
-    </select>
-
-    <select id="selectAll" resultType="com.campus.food.campusfood.entity.FriendRequest">
-        SELECT
-        <include refid="Base_Column_List"/>
-        FROM friend_request
     </select>
 
     <select id="selectPending" parameterType="java.util.Map" resultType="int">

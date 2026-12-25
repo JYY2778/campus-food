@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.food.campusfood.mapper.AdminStatsMapper">
+
+    <sql id="Valid_Order_Status">
+        o.status IN ('PAID', 'ACCEPTED', 'COMPLETED')
+    </sql>
+
+    <select id="selectNewUserTrend" resultType="com.campus.food.campusfood.vo.AdminStatsTrendVO">
+        SELECT DATE_FORMAT(u.created_at, '%Y-%m-%d') AS statDate,
+               COUNT(*) AS newUsers
+        FROM sys_user u
+        WHERE u.deleted = 0
+          AND u.created_at &gt;= #{start}
+          AND u.created_at &lt; #{end}
+        GROUP BY DATE_FORMAT(u.created_at, '%Y-%m-%d')
+        ORDER BY statDate
+    </select>
+
+    <select id="selectActiveUserTrend" resultType="com.campus.food.campusfood.vo.AdminStatsTrendVO">
+        SELECT DATE_FORMAT(l.created_at, '%Y-%m-%d') AS statDate,
+               COUNT(DISTINCT l.user_id) AS activeUsers
+        FROM sys_login_log l
+        WHERE l.success = 1
+          AND l.user_id IS NOT NULL
+          AND l.created_at &gt;= #{start}
+          AND l.created_at &lt; #{end}
+        GROUP BY DATE_FORMAT(l.created_at, '%Y-%m-%d')
+        ORDER BY statDate
+    </select>
+
+    <select id="selectOrderTrend" resultType="com.campus.food.campusfood.vo.AdminStatsTrendVO">
+        SELECT DATE_FORMAT(o.created_at, '%Y-%m-%d') AS statDate,
+               COUNT(*) AS orderCount,
+               COALESCE(SUM(o.pay_amount), 0) AS payAmount
+        FROM food_order o
+        WHERE <include refid="Valid_Order_Status"/>
+          AND o.created_at &gt;= #{start}
+          AND o.created_at &lt; #{end}
+        GROUP BY DATE_FORMAT(o.created_at, '%Y-%m-%d')
+        ORDER BY statDate
+    </select>
+
+    <select id="countActiveUsers" resultType="long">
+        SELECT COUNT(DISTINCT l.user_id)
+        FROM sys_login_log l
+        WHERE l.success = 1
+          AND l.user_id IS NOT NULL
+          AND l.created_at &gt;= #{start}
+          AND l.created_at &lt; #{end}
+    </select>
+
+    <select id="selectRetention" resultType="com.campus.food.campusfood.vo.AdminStatsRetentionVO">
+        SELECT COUNT(*) AS cohortCount,
+               COALESCE(SUM(CASE WHEN EXISTS (
+                   SELECT 1
+                   FROM sys_login_log l
+                   WHERE l.user_id = u.id
+                     AND l.success = 1
+                     AND l.created_at &gt;= DATE_ADD(u.created_at, INTERVAL 1 DAY)
+                     AND l.created_at &lt; DATE_ADD(u.created_at, INTERVAL 7 DAY)
+               ) THEN 1 ELSE 0 END), 0) AS retainedCount
+        FROM sys_user u
+        WHERE u.deleted = 0
+          AND u.created_at &gt;= #{start}
+          AND u.created_at &lt; #{end}
+    </select>
+
+    <select id="selectMerchantRanking" resultType="com.campus.food.campusfood.vo.AdminStatsMerchantRankVO">
+        SELECT o.merchant_id AS merchantId,
+               m.shop_name AS shopName,
+               COUNT(*) AS orderCount,
+               COALESCE(SUM(o.pay_amount), 0) AS payAmount
+        FROM food_order o
+        LEFT JOIN merchant m ON m.id = o.merchant_id
+        WHERE <include refid="Valid_Order_Status"/>
+          AND o.created_at &gt;= #{start}
+          AND o.created_at &lt; #{end}
+        GROUP BY o.merchant_id, m.shop_name
+        ORDER BY payAmount DESC, orderCount DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectCategorySales" resultType="com.campus.food.campusfood.vo.AdminStatsCategoryVO">
+        SELECT COALESCE(fc.name, '未分类') AS categoryName,
+               COALESCE(SUM(oi.quantity), 0) AS quantity,
+               COALESCE(SUM(oi.amount), 0) AS amount
+        FROM order_item oi
+        INNER JOIN food_order o ON o.id = oi.order_id
+        LEFT JOIN food_item fi ON fi.id = oi.food_id
+        LEFT JOIN food_category fc ON fc.id = fi.category_id
+        WHERE <include refid="Valid_Order_Status"/>
+          AND o.created_at &gt;= #{start}
+          AND o.created_at &lt; #{end}
+        GROUP BY fc.name
+        ORDER BY quantity DESC
+    </select>
+
+</mapper>

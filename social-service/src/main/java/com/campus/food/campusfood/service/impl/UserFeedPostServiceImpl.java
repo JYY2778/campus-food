@@ -32,36 +32,6 @@ public class UserFeedPostServiceImpl implements UserFeedPostService {
         this.userFeedPostMapper = userFeedPostMapper;
     }
 
-    /** {@inheritDoc} */
-    @Override
-    public int insert(UserFeedPost userFeedPost) {
-        return userFeedPostMapper.insert(userFeedPost);
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public int update(UserFeedPost userFeedPost) {
-        return userFeedPostMapper.update(userFeedPost);
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public int delete(Long id) {
-        return userFeedPostMapper.delete(id);
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public UserFeedPost selectById(Long id) {
-        return userFeedPostMapper.selectById(id);
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public List<UserFeedPost> selectByUserId(Long userId) {
-        return userFeedPostMapper.selectByUserId(userId);
-    }
-
     /**
      * {@inheritDoc}
      *
@@ -88,22 +58,4 @@ public class UserFeedPostServiceImpl implements UserFeedPostService {
         return userFeedPostMapper.selectPublicPageByUserIds(userIds, offset, size);
     }
 
-    /** {@inheritDoc} */
-    @Override
-    public List<UserFeedPost> selectAll() {
-        return userFeedPostMapper.selectAll();
-    }
-
-    /**
-     * {@inheritDoc}
-     *
-     * <p>空集合直接返回空列表，不再访问数据库。
-     */
-    @Override
-    public List<UserFeedPost> selectByIds(List<Long> ids) {
-        if (ids == null || ids.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return userFeedPostMapper.selectByIds(ids);
-    }
 }

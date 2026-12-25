@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch, type Component as VueComponent } from 'vue';
+import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch, type Component as VueComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import {
   ArrowDown,
+  Bell,
   Bowl,
   Calendar,
   ChatDotRound,
-  DataAnalysis,
   House,
   List,
   MagicStick,
@@ -20,6 +20,7 @@ import {
   Tickets,
   User,
 } from '@element-plus/icons-vue';
+import { getInboxUnreadCount } from '@/api/user';
 import { ROLE, ROLE_LABEL, homeForRole } from '@/lib/session';
 import { useAuthStore } from '@/stores/auth';
 import { useCartStore } from '@/stores/cart';
@@ -52,6 +53,7 @@ const PERSONAL: NavSection = {
   items: [
     { to: '/cart', label: '购物车', icon: ShoppingCart },
     { to: '/orders', label: '我的订单', icon: List },
+    { to: '/inbox', label: '消息中心', icon: Bell },
     { to: '/friends', label: '好友与聊天', icon: ChatDotRound },
     { to: '/me', label: '个人中心', icon: User },
   ],
@@ -86,6 +88,7 @@ const TITLES: [string, string][] = [
   ['/food', '美食详情'],
   ['/cart', '购物车'],
   ['/orders', '我的订单'],
+  ['/inbox', '消息中心'],
   ['/friends', '好友与聊天'],
   ['/chat', '聊天'],
   ['/meals', '拼单约饭'],
@@ -114,6 +117,9 @@ const route = useRoute();
 
 const drawerOpen = ref(false);
 const keyword = ref('');
+const unreadCount = ref(0);
+let inboxTimer: number | undefined;
+
 const avatarFailed = ref(false);
 
 watch(
@@ -202,6 +208,36 @@ function handleSearch() {
   const value = keyword.value.trim();
   router.push({ name: 'search', query: value ? { keyword: value } : {} });
 }
+
+async function loadUnreadCount() {
+  if (!auth.user) {
+    unreadCount.value = 0;
+    return;
+  }
+  try {
+    unreadCount.value = await getInboxUnreadCount();
+  } catch {
+    // 顶栏未读数失败不打断页面
+  }
+}
+
+watch(
+  () => auth.user?.id,
+  () => {
+    void loadUnreadCount();
+  },
+  { immediate: true },
+);
+
+onMounted(() => {
+  inboxTimer = window.setInterval(() => void loadUnreadCount(), 30000);
+  window.addEventListener('campus:inbox-read', loadUnreadCount);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('campus:inbox-read', loadUnreadCount);
+  if (inboxTimer) window.clearInterval(inboxTimer);
+});
 
 function handleCommand(command: string) {
   if (command === 'logout') {
@@ -304,6 +340,17 @@ function handleCommand(command: string) {
         </form>
 
         <div class="topbar__right">
+          <router-link
+            v-if="auth.user"
+            to="/inbox"
+            class="icon-btn topbar-bell"
+            aria-label="消息中心"
+            title="消息中心"
+          >
+            <el-badge :value="unreadCount" :hidden="!unreadCount" :max="99">
+              <el-icon :size="18"><Bell /></el-icon>
+            </el-badge>
+          </router-link>
           <el-dropdown v-if="auth.user" trigger="click" @command="handleCommand">
             <button type="button" class="topbar-user">
               <img

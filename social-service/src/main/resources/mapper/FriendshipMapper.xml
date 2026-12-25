@@ -13,41 +13,12 @@
         VALUES (#{userId}, #{friendId}, #{remark})
     </insert>
 
-    <update id="update" parameterType="com.campus.food.campusfood.entity.Friendship">
-        UPDATE friendship
-        <set>
-            <if test="userId != null">user_id = #{userId},</if>
-            <if test="friendId != null">friend_id = #{friendId},</if>
-            <if test="remark != null">remark = #{remark},</if>
-        </set>
-        WHERE id = #{id}
-    </update>
-
-    <delete id="delete" parameterType="java.lang.Long">
-        DELETE FROM friendship
-        WHERE id = #{id}
-    </delete>
-
-    <select id="selectById" parameterType="java.lang.Long"
-            resultType="com.campus.food.campusfood.entity.Friendship">
-        SELECT
-        <include refid="Base_Column_List"/>
-        FROM friendship
-        WHERE id = #{id}
-    </select>
-
     <select id="selectByUserId" parameterType="java.lang.Long"
             resultType="com.campus.food.campusfood.entity.Friendship">
         SELECT
         <include refid="Base_Column_List"/>
         FROM friendship
         WHERE user_id = #{userId}
-    </select>
-
-    <select id="selectAll" resultType="com.campus.food.campusfood.entity.Friendship">
-        SELECT
-        <include refid="Base_Column_List"/>
-        FROM friendship
     </select>
 
     <select id="selectByUserIdAndFriendId" parameterType="java.util.Map" resultType="int">

@@ -23,14 +23,6 @@ public interface PaymentRecordMapper {
     int insert(PaymentRecord row);
 
     /**
-     * 按订单 ID 查最近一条支付记录。
-     *
-     * @param orderId 订单 ID
-     * @return 支付记录；没有返回 null
-     */
-    PaymentRecord selectLatestByOrderId(@Param("orderId") Long orderId);
-
-    /**
      * 订单取消时把已成功的模拟支付记录改为退款状态。
      *
      * @param orderId 订单 ID

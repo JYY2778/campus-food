@@ -122,6 +122,18 @@ export interface RemindVO {
   enabled: boolean;
 }
 
+
+export interface InboxMessageVO {
+  id: number;
+  msgType: string;
+  title: string;
+  content: string;
+  refType: string | null;
+  refId: number | null;
+  isRead: number;
+  createdAt: string;
+}
+
 export interface AddFeedDTO {
   content: string;
   images?: string[];
@@ -219,16 +231,26 @@ export interface FriendVo {
 }
 
 export interface CreateSessionDTO {
-  peerUserId: number;
+  peerUserId?: number;
   sessionType: 1 | 2;
+  title?: string;
+  memberIds?: number[];
 }
 
 export interface ChatSessionVO {
   sessionId: number;
   sessionType: number;
-  peerUserId: number;
-  peerNickname: string;
-  peerAvatarUrl: string | null;
+  title?: string | null;
+  memberCount?: number;
+  peerUserId?: number | null;
+  peerNickname?: string | null;
+  peerAvatarUrl?: string | null;
+  groupId?: number | null;
+  ownerUserId?: number | null;
+  unreadCount?: number;
+  lastMsgPreview?: string | null;
+  lastMsgAt?: string | null;
+  createdAt?: string;
 }
 
 export interface SendMessageDTO {
@@ -256,10 +278,6 @@ export interface ChatMessagePageVO {
   sessionId: number;
   hasMore: boolean;
   list: ChatMessageVO[];
-}
-
-export interface BlockUserDTO {
-  userId: number;
 }
 
 export interface BlockResultVO {
@@ -395,15 +413,6 @@ export interface Merchant {
   deleted?: number;
 }
 
-export interface MerchantQueryDTO {
-  shopName?: string;
-  shopAddress?: string;
-  auditStatus?: number;
-  status?: number;
-  pageNum?: number;
-  pageSize?: number;
-}
-
 export interface MerchantFoodSaveDTO {
   id?: number;
   name: string;
@@ -425,10 +434,6 @@ export interface MerchantCreateDTO {
   logoUrl: string;
   description: string;
   licenseImgUrl: string;
-}
-
-export interface MerchantRejectDTO {
-  reason: string;
 }
 
 export interface UserListVO {
@@ -474,6 +479,29 @@ export interface OrderSummaryVO {
   createdAt: string;
 }
 
+export interface MerchantOrderStatsVO {
+  from: string;
+  to: string;
+  orderCount: number;
+  payAmount: number;
+  pendingCount: number;
+  daily: {
+    statDate: string;
+    orderCount: number;
+    payAmount: number;
+  }[];
+  categories: {
+    categoryName: string;
+    quantity: number;
+    amount: number;
+  }[];
+  topFoods: {
+    foodName: string;
+    quantity: number;
+    amount: number;
+  }[];
+}
+
 export interface OrderItemLineVO {
   foodId: number;
   foodName: string;
@@ -500,4 +528,47 @@ export interface OrderDetailVO {
   completedAt: string | null;
   cancelledAt: string | null;
   createdAt: string;
+}
+
+
+export interface AdminStatsTrendVO {
+  statDate: string;
+  newUsers: number;
+  activeUsers: number;
+  orderCount: number;
+  payAmount: number;
+}
+
+export interface AdminStatsMerchantRankVO {
+  merchantId: number;
+  shopName: string;
+  orderCount: number;
+  payAmount: number;
+}
+
+export interface AdminStatsCategoryVO {
+  categoryName: string;
+  quantity: number;
+  amount: number;
+}
+
+export interface AdminStatsDashboardVO {
+  from: string;
+  to: string;
+  overview: {
+    userCount: number;
+    merchantCount: number;
+    orderCount: number;
+    payAmount: number;
+  };
+  newUsers: number;
+  activeUsers: number;
+  cohortCount: number;
+  retainedCount: number;
+  retentionRate: number;
+  rangeOrderCount: number;
+  rangePayAmount: number;
+  trend: AdminStatsTrendVO[];
+  merchantRanking: AdminStatsMerchantRankVO[];
+  categorySales: AdminStatsCategoryVO[];
 }

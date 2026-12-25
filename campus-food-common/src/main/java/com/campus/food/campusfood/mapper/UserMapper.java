@@ -93,14 +93,6 @@ public interface UserMapper {
     int updateLastLoginAt(@Param("id") Long id, @Param("lastLoginAt") LocalDateTime lastLoginAt);
 
     /**
-     * 逻辑删除（更新 deleted 标记）。
-     *
-     * @param id 用户 ID
-     * @return 影响行数
-     */
-    int logicalDeleteById(@Param("id") Long id);
-
-    /**
      * 按主键更新账号状态。
      *
      * @param id     用户 ID

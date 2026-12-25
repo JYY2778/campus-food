@@ -23,9 +23,6 @@ import java.util.List;
 @Service
 public class MerchantServiceImpl implements MerchantService {
 
-    /** 经营状态：营业。用户端只展示审核通过且营业中的店 */
-    private static final int STATUS_OPEN = 1;
-
     @Autowired
     private MerchantMapper merchantMapper;
 
@@ -68,9 +65,7 @@ public class MerchantServiceImpl implements MerchantService {
         return rows;
     }
 
-    /** {@inheritDoc} */
-    @Override
-    public List<Merchant> selectByOwnerUserId(Long ownerUserId) {
+    private List<Merchant> selectByOwnerUserId(Long ownerUserId) {
         if (ownerUserId == null) {
             return Collections.emptyList();
         }
@@ -134,23 +129,6 @@ public class MerchantServiceImpl implements MerchantService {
             throw new BizException("更新失败");
         }
         return rows;
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public Merchant getVisibleById(Long id) {
-        if (id == null) {
-            throw new BizException("店铺 ID 不能为空");
-        }
-        Merchant merchant = merchantMapper.selectById(id);
-        if (merchant == null) {
-            throw new BizException("店铺不存在");
-        }
-        if (!Integer.valueOf(MerchantAuditStatus.APPROVED.getCode()).equals(merchant.getAuditStatus())
-                || !Integer.valueOf(STATUS_OPEN).equals(merchant.getStatus())) {
-            throw new BizException("店铺未营业或不可查看");
-        }
-        return merchant;
     }
 
     /** {@inheritDoc} */

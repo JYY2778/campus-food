@@ -66,10 +66,3 @@ export function errText(error: unknown): string {
   if (typeof error === 'string') return error;
   return '操作失败，请稍后重试';
 }
-
-/** 取分页列表，容错：接口若直接返回数组也能用 */
-export function listOf<T>(data: { list?: T[] } | T[] | null | undefined): T[] {
-  if (!data) return [];
-  if (Array.isArray(data)) return data;
-  return data.list ?? [];
-}

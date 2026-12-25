@@ -362,7 +362,7 @@ async function openReviews(food: FoodItemVO) {
           <el-input v-model="form.name" maxlength="30" show-word-limit placeholder="如：黄焖鸡" />
         </el-form-item>
         <el-form-item label="价格（元）" prop="price">
-          <el-input-number v-model="form.price" :min="0.01" :max="9999" :precision="2" :step="1" />
+              <el-input-number v-model="form.price" :min="0.01" :max="9999" :precision="2" :step="0.01" />
         </el-form-item>
         <el-form-item label="库存" prop="stock">
           <el-input-number v-model="form.stock" :min="0" :max="99999" />

@@ -35,6 +35,25 @@
         LIMIT 1
     </select>
 
+    <select id="selectMine" resultType="com.campus.food.campusfood.vo.ChatSessionVO">
+        SELECT
+            s.id AS sessionId,
+            s.session_type AS sessionType,
+            s.peer_user_id AS peerUserId,
+            s.group_id AS groupId,
+            g.name AS title,
+            g.owner_user_id AS ownerUserId,
+            s.last_msg_preview AS lastMsgPreview,
+            s.last_msg_at AS lastMsgAt,
+            s.created_at AS createdAt,
+            m.unread_count AS unreadCount,
+            (SELECT COUNT(*) FROM chat_session_member cm WHERE cm.session_id = s.id) AS memberCount
+        FROM chat_session s
+        INNER JOIN chat_session_member m ON m.session_id = s.id AND m.user_id = #{userId}
+        LEFT JOIN chat_group g ON g.id = s.group_id
+        ORDER BY COALESCE(s.last_msg_at, s.created_at) DESC, s.id DESC
+    </select>
+
     <update id="updateLastMessage">
         UPDATE chat_session
         SET last_msg_preview = #{preview},

@@ -29,43 +29,12 @@ public interface FriendshipMapper {
     int insert(Friendship friendship);
 
     /**
-     * 按主键更新关系（动态 SQL，仅更新非 null 字段）。
-     *
-     * @param friendship 含主键的待更新关系
-     * @return 影响行数
-     */
-    int update(Friendship friendship);
-
-    /**
-     * 按主键删除关系。
-     *
-     * @param id 关系 ID
-     * @return 影响行数
-     */
-    int delete(Long id);
-
-    /**
-     * 按主键查询关系。
-     *
-     * @param id 关系 ID
-     * @return 关系记录；不存在返回 null
-     */
-    Friendship selectById(Long id);
-
-    /**
      * 查询某人关注的好友列表。
      *
      * @param userId 用户 ID
      * @return 关系列表；无数据返回空列表
      */
     List<Friendship> selectByUserId(Long userId);
-
-    /**
-     * 查询全部关系。
-     *
-     * @return 关系列表；无数据返回空列表
-     */
-    List<Friendship> selectAll();
 
     /**
      * 统计单向关系是否存在。

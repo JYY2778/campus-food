@@ -3,6 +3,7 @@ package com.campus.food.campusfood.controller;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -10,6 +11,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.campus.food.campusfood.dto.UserStatusUpdateDTO;
+import com.campus.food.campusfood.dto.InboxCampaignDTO;
+import com.campus.food.campusfood.dto.InboxCreateDTO;
 import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.feign.UserInfo;
 import com.campus.food.campusfood.service.UserService;
@@ -93,5 +96,25 @@ public class InternalUserController {
         } catch (BizException e) {
             return UserStatusUpdateVO.fail(e.getMessage());
         }
+    }
+
+    /**
+     * 创建一条站内信，由 order-service 在订单状态变化时调用。
+     *
+     * @param dto 接收人、类型、标题与正文
+     */
+    @PostMapping("/inbox")
+    public void createInbox(@RequestBody InboxCreateDTO dto) {
+        userService.createInbox(dto);
+    }
+
+    /**
+     * 给收藏/关注店铺的用户群发活动站内信，由 merchant-service 调用。
+     *
+     * @param dto 店铺、活动与文案信息
+     */
+    @PostMapping("/inbox/campaign")
+    public void notifyCampaign(@RequestBody InboxCampaignDTO dto) {
+        userService.notifyCampaign(dto);
     }
 }

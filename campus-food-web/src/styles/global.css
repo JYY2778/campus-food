@@ -16,16 +16,11 @@
   --bg: #f7f3ec;
   --surface: #ffffff;
   --green: #2f8f65;
-  --green-soft: #e9f6ef;
   --blue: #3b74c9;
-  --blue-soft: #eaf1fb;
   --gold: #bd8520;
-  --gold-soft: #fcf3e1;
   --red: #d14848;
-  --red-soft: #fdecec;
   --radius: 20px;
   --radius-md: 14px;
-  --radius-sm: 10px;
   --shadow-sm: 0 1px 2px rgba(36, 31, 28, 0.05);
   --shadow-md: 0 16px 44px -28px rgba(36, 31, 28, 0.3);
   --shadow-lg: 0 34px 80px -36px rgba(36, 31, 28, 0.38);
@@ -860,26 +855,6 @@ ul {
   background: var(--brand-600);
 }
 
-.btn--outline {
-  border-color: var(--line);
-  background: #fff;
-  color: var(--ink-2);
-}
-
-.btn--outline:hover {
-  border-color: #f0b89f;
-  color: var(--brand-600);
-}
-
-.btn--ghost {
-  background: transparent;
-  color: var(--ink-2);
-}
-
-.btn--ghost:hover {
-  background: #f6f1e9;
-}
-
 .btn--sm {
   height: 32px;
   padding: 0 13px;
@@ -1269,14 +1244,6 @@ ul {
   border-color: #f6cdb9;
   color: var(--brand-600);
   box-shadow: none;
-}
-
-.chip__dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.7;
 }
 
 .filter-bar {
@@ -2920,13 +2887,6 @@ ul {
   margin-bottom: 8px;
 }
 
-.chat-day {
-  text-align: center;
-  margin: 14px 0;
-  font-size: 10.5px;
-  color: var(--ink-3);
-}
-
 .bubble-row {
   display: flex;
   align-items: flex-start;
@@ -2993,6 +2953,36 @@ ul {
   max-width: 240px;
   border-radius: 10px;
   display: block;
+}
+
+.emoji-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--line);
+  background: #fffaf3;
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.emoji-btn {
+  border: 0;
+  background: transparent;
+  font-size: 22px;
+  line-height: 1;
+  padding: 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.emoji-btn:hover {
+  background: #f5eadf;
+}
+
+.chat-composer .emoji-toggle {
+  flex: none;
+  align-self: center;
 }
 
 .bubble--image .bubble-image {
@@ -3511,21 +3501,6 @@ ul {
   margin-top: 16px;
 }
 
-.apply-card {
-  max-width: 880px;
-}
-
-.apply-card h2 {
-  font-size: 19px;
-  font-weight: 800;
-}
-
-.apply-card > p {
-  margin: 6px 0 20px;
-  font-size: 12.5px;
-  color: var(--ink-3);
-}
-
 .table-card {
   overflow: hidden;
   padding: 4px;
@@ -3659,91 +3634,6 @@ ul {
   max-width: 320px;
 }
 
-.more-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
-}
-
-.more-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.more-card__icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-  background: #fbf3ea;
-  font-size: 22px;
-}
-
-.more-card h3 {
-  font-size: 15px;
-  font-weight: 750;
-}
-
-.more-card p {
-  font-size: 12px;
-  line-height: 1.7;
-  color: var(--ink-3);
-}
-
-.more-card__foot {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 8px;
-}
-
-.more-card__api {
-  font-family: 'SFMono-Regular', Consolas, monospace;
-  font-size: 10.5px;
-  color: var(--ink-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tech-card {
-  margin-top: 20px;
-}
-
-.tech-card h3 {
-  font-size: 16px;
-  font-weight: 780;
-}
-
-.tech-card p {
-  margin-top: 6px;
-  font-size: 12.5px;
-  line-height: 1.75;
-  color: var(--ink-3);
-}
-
-.tech-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-  margin-top: 14px;
-}
-
-.tech-list li {
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #fbf8f2;
-  font-size: 12px;
-  color: var(--ink-2);
-}
-
-.tech-list li strong {
-  color: var(--ink);
-}
-
 /* ------------------------------ 通用状态 ------------------------------ */
 
 .stars {
@@ -3799,21 +3689,6 @@ ul {
 
 .empty-card {
   padding: 48px 24px;
-}
-
-.empty-actions {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 14px;
-}
-
-.section-title {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
 }
 
 .search-hero {
@@ -4175,4 +4050,10 @@ ul {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+}
+
+.topbar-bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

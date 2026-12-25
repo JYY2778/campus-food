@@ -24,22 +24,6 @@ public interface UserFeedPostMapper {
     int insert(UserFeedPost userFeedPost);
 
     /**
-     * 按主键更新动态（动态 SQL，仅更新非 null 字段）。
-     *
-     * @param userFeedPost 含主键的待更新动态
-     * @return 影响行数
-     */
-    int update(UserFeedPost userFeedPost);
-
-    /**
-     * 按主键删除动态。
-     *
-     * @param id 动态 ID
-     * @return 影响行数
-     */
-    int delete(@Param("id") Long id);
-
-    /**
      * 按主键 + 发布者删除，避免删别人的动态。
      *
      * @param id     动态 ID
@@ -55,14 +39,6 @@ public interface UserFeedPostMapper {
      * @return 动态记录；不存在返回 null
      */
     UserFeedPost selectById(@Param("id") Long id);
-
-    /**
-     * 查询某人发布的动态，按发布时间倒序。
-     *
-     * @param userId 发布用户 ID
-     * @return 动态列表；无数据返回空列表
-     */
-    List<UserFeedPost> selectByUserId(@Param("userId") Long userId);
 
     /**
      * 统计某人动态条数，供分页 total。
@@ -107,21 +83,6 @@ public interface UserFeedPostMapper {
     List<UserFeedPost> selectPublicPageByUserIds(@Param("userIds") List<Long> userIds,
                                                  @Param("offset") int offset,
                                                  @Param("size") int size);
-
-    /**
-     * 查询全部动态，按发布时间倒序。
-     *
-     * @return 动态列表；无数据返回空列表
-     */
-    List<UserFeedPost> selectAll();
-
-    /**
-     * 按 ID 集合批量查询动态，供 Redis 时间线回表。
-     *
-     * @param ids 动态 ID 列表
-     * @return 动态列表；无数据返回空列表
-     */
-    List<UserFeedPost> selectByIds(@Param("ids") List<Long> ids);
 
     /**
      * 内容审核改判：同步动态的展示审核状态（1 通过 / 2 不通过）。

@@ -63,6 +63,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/ProfileView.vue'),
         meta: { title: '个人中心', requiresAuth: true },
       },
+      {
+        path: 'inbox',
+        name: 'inbox',
+        component: () => import('@/views/InboxView.vue'),
+        meta: { title: '消息中心', requiresAuth: true },
+      },
       { path: 'people/:id', component: () => import('@/views/PublicProfileView.vue'), meta: { title: '同学资料', requiresAuth: true } },
       {
         path: 'friends',

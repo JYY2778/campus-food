@@ -227,7 +227,7 @@ async function offline(item: Campaign) {
                 v-model="rule.tenths"
                 :min="0.1"
                 :max="9.9"
-                :step="0.5"
+                :step="0.1"
                 :precision="1"
                 controls-position="right"
               />
@@ -238,7 +238,7 @@ async function offline(item: Campaign) {
               <el-input-number
                 v-model="rule.threshold"
                 :min="0.01"
-                :step="1"
+                :step="0.01"
                 :precision="2"
                 controls-position="right"
               />
@@ -246,7 +246,7 @@ async function offline(item: Campaign) {
               <el-input-number
                 v-model="rule.reduce"
                 :min="0.01"
-                :step="1"
+                :step="0.01"
                 :precision="2"
                 controls-position="right"
               />
@@ -257,7 +257,7 @@ async function offline(item: Campaign) {
               <el-input-number
                 v-model="rule.price"
                 :min="0.01"
-                :step="1"
+                :step="0.01"
                 :precision="2"
                 controls-position="right"
               />

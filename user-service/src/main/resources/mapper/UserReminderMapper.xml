@@ -7,14 +7,6 @@
         id, user_id, remind_type, channel, enabled, ref_type, ref_id, created_at, updated_at
     </sql>
 
-    <select id="selectByUserId" resultType="com.campus.food.campusfood.entity.UserReminder">
-        SELECT
-        <include refid="Base_Column_List"/>
-        FROM user_reminder
-        WHERE user_id = #{userId}
-        ORDER BY id ASC
-    </select>
-
     <select id="selectByUserAndType" resultType="com.campus.food.campusfood.entity.UserReminder">
         SELECT
         <include refid="Base_Column_List"/>

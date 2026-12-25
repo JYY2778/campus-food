@@ -114,6 +114,57 @@ public class UserController {
         return userService.updateReminder(dto);
     }
 
+    /**
+     * 当前用户的站内信，按时间倒序分页。
+     *
+     * @param msgType    SYSTEM / CAMPAIGN / FRIEND / ORDER，可省略
+     * @param unreadOnly 是否只看未读，可省略
+     * @param page       页码，默认 1
+     * @param size       每页条数，默认 10，最大 50
+     * @return 分页站内信
+     * @throws BizException 未登录时
+     */
+    @GetMapping("/inbox")
+    public PageVO<InboxMessageVO> listInbox(
+            @RequestParam(required = false) String msgType,
+            @RequestParam(required = false) Boolean unreadOnly,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return userService.listInbox(msgType, unreadOnly, page, size);
+    }
+
+    /**
+     * 当前用户的未读站内信数量。
+     *
+     * @return 未读条数
+     * @throws BizException 未登录时
+     */
+    @GetMapping("/inbox/unread-count")
+    public long unreadInboxCount() {
+        return userService.countUnreadInbox();
+    }
+
+    /**
+     * 标记自己的一条站内信已读。
+     *
+     * @param id 站内信 ID
+     * @throws BizException 未登录或 ID 为空时
+     */
+    @PutMapping("/inbox/{id}/read")
+    public void markInboxRead(@PathVariable("id") Long id) {
+        userService.markInboxRead(id);
+    }
+
+    /**
+     * 标记自己的全部站内信已读。
+     *
+     * @throws BizException 未登录时
+     */
+    @PutMapping("/inbox/read-all")
+    public void markAllInboxRead() {
+        userService.markAllInboxRead();
+    }
+
     @GetMapping("/feeds")
     public PageVO<FeedVO> listFeeds(
             @RequestParam(required = false) Integer page,

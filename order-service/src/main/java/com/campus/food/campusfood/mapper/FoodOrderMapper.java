@@ -34,14 +34,6 @@ public interface FoodOrderMapper {
     FoodOrder selectById(@Param("id") Long id);
 
     /**
-     * 更新订单状态及时间字段（非 null 才更新）。
-     *
-     * @param row 须带 {@code id}、{@code status}
-     * @return 影响行数
-     */
-    int updateStatus(FoodOrder row);
-
-    /**
      * 仅当订单仍为待接单（PAID）时原子取消，并写入取消原因和时间。
      *
      * @param id          订单 ID
@@ -92,31 +84,8 @@ public interface FoodOrderMapper {
                                    @Param("offset") int offset,
                                    @Param("size") int size);
 
-    /**
-     * 统计商家订单数。
-     *
-     * @param merchantId 店铺 ID
-     * @param status     状态，可为 null
-     * @return 条数
-     */
-    int countByMerchantId(@Param("merchantId") Long merchantId, @Param("status") String status);
-
     /** 统计当前店主名下全部店铺的订单数。 */
     int countByMerchantIds(@Param("merchantIds") List<Long> merchantIds, @Param("status") String status);
-
-    /**
-     * 分页查商家订单。
-     *
-     * @param merchantId 店铺 ID
-     * @param status     状态，可为 null
-     * @param offset     偏移
-     * @param size       每页条数
-     * @return 订单列表
-     */
-    List<FoodOrder> selectByMerchantId(@Param("merchantId") Long merchantId,
-                                       @Param("status") String status,
-                                       @Param("offset") int offset,
-                                       @Param("size") int size);
 
     /** 分页查询当前店主名下全部店铺的订单。 */
     List<FoodOrder> selectByMerchantIds(@Param("merchantIds") List<Long> merchantIds,

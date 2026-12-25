@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.campus.food.campusfood.mapper.InboxMessageMapper">
+
+    <sql id="Base_Column_List">
+        id, user_id, msg_type, title, content, ref_type, ref_id, is_read, created_at
+    </sql>
+
+    <insert id="insert" parameterType="com.campus.food.campusfood.entity.InboxMessage"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO inbox_message (user_id, msg_type, title, content, ref_type, ref_id)
+        VALUES (#{userId}, #{msgType}, #{title}, #{content}, #{refType}, #{refId})
+    </insert>
+
+    <select id="countByUser" resultType="int">
+        SELECT COUNT(*)
+        FROM inbox_message
+        WHERE user_id = #{userId}
+        <if test="msgType != null and msgType != ''">
+            AND msg_type = #{msgType}
+        </if>
+        <if test="unreadOnly != null and unreadOnly">
+            AND is_read = 0
+        </if>
+    </select>
+
+    <select id="selectPageByUser" resultType="com.campus.food.campusfood.entity.InboxMessage">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM inbox_message
+        WHERE user_id = #{userId}
+        <if test="msgType != null and msgType != ''">
+            AND msg_type = #{msgType}
+        </if>
+        <if test="unreadOnly != null and unreadOnly">
+            AND is_read = 0
+        </if>
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countUnread" resultType="long">
+        SELECT COUNT(*)
+        FROM inbox_message
+        WHERE user_id = #{userId}
+          AND is_read = 0
+    </select>
+
+    <update id="markRead">
+        UPDATE inbox_message
+        SET is_read = 1
+        WHERE id = #{id}
+          AND user_id = #{userId}
+          AND is_read = 0
+    </update>
+
+    <update id="markAllRead">
+        UPDATE inbox_message
+        SET is_read = 1
+        WHERE user_id = #{userId}
+          AND is_read = 0
+    </update>
+
+    <select id="selectCampaignRecipients" resultType="java.lang.Long">
+        SELECT DISTINCT t.user_id
+        FROM (
+            SELECT f.user_id
+            FROM user_favorite f
+            LEFT JOIN food_item fi ON f.target_type = 1 AND fi.id = f.target_id
+            WHERE (f.target_type = 2 AND f.target_id = #{merchantId})
+               OR (f.target_type = 1 AND fi.merchant_id = #{merchantId})
+            UNION
+            SELECT fm.user_id
+            FROM user_follow_merchant fm
+            WHERE fm.merchant_id = #{merchantId}
+        ) t
+    </select>
+
+    <select id="selectFriendIds" resultType="java.lang.Long">
+        SELECT friend_id
+        FROM friendship
+        WHERE user_id = #{userId}
+    </select>
+
+</mapper>
