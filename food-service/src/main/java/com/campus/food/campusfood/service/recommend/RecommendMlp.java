@@ -81,6 +81,7 @@ public final class RecommendMlp {
             }
             samples.add(pair);
         }
+        // 有效评价不足 4 条，不训练，isReady() 保持 false。
         if (samples.size() < MIN_SAMPLES) {
             return;
         }
@@ -94,6 +95,7 @@ public final class RecommendMlp {
         }
 
         int cap = Math.max(maxSales, 1);
+        // 逐样本前向 + 反向传播，40 轮 SGD。
         for (int epoch = 0; epoch < EPOCHS; epoch++) {
             for (FoodRatingPair pair : samples) {
                 double[] extra = trainingExtra(pair, items, userMean, cap);
@@ -118,6 +120,7 @@ public final class RecommendMlp {
         }
         double[] x = buildInput(userId, foodId, extra);
         double[] hidden = new double[HIDDEN];
+        // 隐层 ReLU，输出层 Sigmoid，得到 0~1 分。
         forwardHidden(x, hidden);
         return sigmoid(dot(w2, hidden) + b2);
     }
@@ -139,6 +142,7 @@ public final class RecommendMlp {
                                           Map<Long, FoodItemVO> items,
                                           Map<Long, Double> userMean,
                                           int maxSales) {
+        // 训练时 tagHit 固定 0，cf 用该用户历史评价均分。
         FoodItemVO item = items == null ? null : items.get(pair.getFoodId());
         double avg = FoodRecommendScorer.normalizedAvgScore(item == null ? null : item.getAvgScore());
         double sales = FoodRecommendScorer.normalizedSales(item == null ? null : item.getSalesCount(), maxSales);
@@ -219,6 +223,7 @@ public final class RecommendMlp {
     }
 
     private double[] buildInput(Long userId, Long foodId, double[] extra) {
+        // 20 维输入：用户 embedding 8 + 菜品 embedding 8 + 额外特征 4。
         double[] x = new double[INPUT];
         copyEmb(userEmb.get(userId), x, 0);
         copyEmb(itemEmb.get(foodId), x, EMB);

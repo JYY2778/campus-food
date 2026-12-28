@@ -131,8 +131,10 @@ public class OrderServiceImpl implements OrderService {
         Long userId = requireLoginUser();
         validatePlaceOrder(dto);
 
+        // 合并同菜品数量；按数据库价格、库存、上架状态校验并计算金额。
         Map<Long, Integer> merged = mergeLines(dto.getItems());
         List<ResolvedLine> lines = resolveLines(merged);
+        // 一次订单只能结算同一家店铺的菜品。
         Long merchantId = lines.get(0).food.getMerchantId();
         for (ResolvedLine line : lines) {
             if (!merchantId.equals(line.food.getMerchantId())) {
@@ -140,6 +142,7 @@ public class OrderServiceImpl implements OrderService {
             }
         }
 
+        // 商家必须未删除、审核通过且营业中。
         Merchant merchant = merchantMapper.selectById(merchantId);
         if (merchant == null || (merchant.getDeleted() != null && merchant.getDeleted() != 0)) {
             throw new BizException("店铺不存在");
@@ -151,8 +154,10 @@ public class OrderServiceImpl implements OrderService {
             throw new BizException("店铺休息中，暂不可下单");
         }
 
+        // 同一 userId + clientOrderToken 只能占位一次，防止重复提交。
         assertIdempotent(userId, dto.getClientOrderToken());
 
+        // 逐菜原子扣库存；任一菜品影响行数不为 1 就抛异常，事务回滚已扣库存。
         BigDecimal total = BigDecimal.ZERO;
         for (ResolvedLine line : lines) {
             if (foodItemMapper.tryDecrementStock(line.food.getId(), line.quantity) != 1) {
@@ -164,6 +169,7 @@ public class OrderServiceImpl implements OrderService {
         LocalDateTime now = LocalDateTime.now();
         String orderNo = buildOrderNo(userId);
 
+        // 写订单主表：模拟支付成功，直接记为 PAID。
         FoodOrder order = new FoodOrder();
         order.setOrderNo(orderNo);
         order.setUserId(userId);
@@ -188,6 +194,7 @@ public class OrderServiceImpl implements OrderService {
             orderItemMapper.insert(item);
         }
 
+        // 写模拟支付记录，不调用真实支付接口。
         String payChannel = resolvePayChannel(dto.getPayChannel());
         PaymentRecord pay = new PaymentRecord();
         pay.setOrderId(order.getId());
@@ -301,6 +308,7 @@ public class OrderServiceImpl implements OrderService {
                 throw new BizException("数量须在 1–99 之间");
             }
             merged.merge(line.getFoodId(), line.getQuantity(), Integer::sum);
+            // 同一道菜合并后的数量也不能超过 99 份。
             if (merged.get(line.getFoodId()) > MAX_QTY) {
                 throw new BizException("同一菜品单次最多购买 99 份");
             }
@@ -311,6 +319,7 @@ public class OrderServiceImpl implements OrderService {
     private List<ResolvedLine> resolveLines(Map<Long, Integer> merged) {
         List<ResolvedLine> lines = new ArrayList<>();
         for (Map.Entry<Long, Integer> e : merged.entrySet()) {
+            // 价格、库存、上架状态都以数据库为准，不使用前端传来的价格。
             FoodItem food = foodItemMapper.selectById(e.getKey());
             if (food == null) {
                 throw new BizException("商品不存在");
@@ -332,6 +341,7 @@ public class OrderServiceImpl implements OrderService {
     }
 
     private void assertIdempotent(Long userId, String token) {
+        // 幂等占位 key：同一用户 + 同一 clientOrderToken，30 分钟后过期。
         String key = IDEM_KEY_PREFIX + userId + ":" + token.trim();
         try {
             Boolean ok = stringRedisTemplate.opsForValue()
@@ -342,6 +352,7 @@ public class OrderServiceImpl implements OrderService {
         } catch (BizException e) {
             throw e;
         } catch (Exception e) {
+            // Redis 不可用时降级为不校验幂等，不阻断下单。
             log.warn("Redis 不可用，跳过下单幂等校验: {}", e.getMessage());
         }
     }

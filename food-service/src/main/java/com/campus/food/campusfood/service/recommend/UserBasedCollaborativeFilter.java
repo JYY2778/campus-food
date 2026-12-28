@@ -44,6 +44,7 @@ public final class UserBasedCollaborativeFilter {
             return result;
         }
 
+        // 找正相似邻居：只用评价矩阵，取余弦相似度最高的 10 个。
         List<Neighbor> neighbors = topNeighbors(userId, userVector, reviewMatrix);
         if (neighbors.isEmpty()) {
             return result;
@@ -67,6 +68,7 @@ public final class UserBasedCollaborativeFilter {
                 if (rating == null) {
                     continue;
                 }
+                // 相似度加权：Σ(相似度 × 评分) / Σ相似度。
                 weighted += neighbor.similarity * rating;
                 simSum += neighbor.similarity;
             }

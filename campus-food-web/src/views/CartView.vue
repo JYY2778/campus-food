@@ -35,6 +35,10 @@ function openCheckout(merchantId: number) {
     ElMessage.warning('该店铺有下架或售罄的商品，请先移除');
     return;
   }
+  if (cart.hasStockInsufficient(merchantId)) {
+    ElMessage.warning('该店铺有商品库存不足，请先减少购买数量或移除');
+    return;
+  }
   const group = cart.groups.find((row) => row.merchantId === merchantId);
   if (!group || !group.items.length) return;
   checkoutMerchantId.value = merchantId;
@@ -46,7 +50,31 @@ function openCheckout(merchantId: number) {
 
 function changeQuantity(item: CartItem, value: number | undefined) {
   if (value == null) return;
-  cart.setQuantity(item.foodId, value).catch((error) => ElMessage.error(errText(error)));
+  if (value > item.stock) {
+    ElMessage.warning(`「${item.name}」库存不足，当前仅剩 ${item.stock} 份`);
+    resetQuantityInput(item);
+    return;
+  }
+  cart.setQuantity(item.foodId, value).catch((error) => {
+    ElMessage.error(errText(error));
+    resetQuantityInput(item);
+  });
+}
+
+// 输入被拒绝（超过库存或后端库存已变化）时重新挂载输入框，回到购物车里的原数量。
+const quantityResetKeys = reactive<Record<number, number>>({});
+
+function resetQuantityInput(item: CartItem) {
+  quantityResetKeys[item.foodId] = (quantityResetKeys[item.foodId] ?? 0) + 1;
+}
+
+async function adjustToStock(item: CartItem) {
+  try {
+    await cart.setQuantity(item.foodId, item.stock);
+    ElMessage.success(`已将「${item.name}」数量调整为 ${item.stock} 份`);
+  } catch (error) {
+    ElMessage.error(errText(error));
+  }
 }
 
 function removeItem(item: CartItem) {
@@ -104,7 +132,9 @@ const checkoutCount = computed(() =>
 
 const buyingAll = ref(false);
 const availableItems = computed(() =>
-  cart.groups.flatMap((group) => group.items.filter((item) => item.available)),
+  cart.groups.flatMap((group) =>
+    group.items.filter((item) => item.available && !item.stockInsufficient),
+  ),
 );
 const availableCount = computed(() =>
   availableItems.value.reduce((sum, item) => sum + item.quantity, 0),
@@ -112,15 +142,16 @@ const availableCount = computed(() =>
 const availableAmount = computed(() =>
   availableItems.value.reduce((sum, item) => sum + item.price * item.quantity, 0),
 );
-const hasBlockedShop = computed(() => cart.groups.some((group) => cart.hasUnavailable(group.merchantId)));
+const hasBlockedShop = computed(() => cart.groups.some((group) => cart.hasBlocked(group.merchantId)));
+const hasStockInsufficientItem = computed(() => cart.items.some((item) => item.stockInsufficient));
 
 async function buyAll() {
   if (buyingAll.value) return;
   const groups = cart.groups.filter(
-    (group) => group.items.length && !cart.hasUnavailable(group.merchantId),
+    (group) => group.items.length && !cart.hasBlocked(group.merchantId),
   );
   if (!groups.length) {
-    ElMessage.warning('没有可结算的商品，请先移除下架或售罄的菜品');
+    ElMessage.warning('没有可结算的商品，请先处理下架、售罄或库存不足的菜品');
     return;
   }
   try {
@@ -157,7 +188,7 @@ async function buyAll() {
   if (succeeded.length) ElMessage.success(`已支付 ${succeeded.length} 个订单`);
   if (failed.length) ElMessage.error(`未完成：${failed.join('；')}`);
   if (hasBlockedShop.value) {
-    ElMessage.warning('含下架/售罄商品的店铺未参与本次买单，请处理后单独结算');
+    ElMessage.warning('含下架/售罄或库存不足商品的店铺未参与本次买单，请处理后单独结算');
   }
   if (succeeded.length) router.push({ name: 'orders' });
 }
@@ -177,6 +208,15 @@ async function buyAll() {
         <el-button link type="primary" @click="retry">重试</el-button>
       </template>
     </el-alert>
+
+    <el-alert
+      v-if="hasStockInsufficientItem"
+      type="warning"
+      :closable="false"
+      show-icon
+      class="cart-error"
+      title="部分商品库存不足：已保留你填写的数量，请按行内提示减少数量或移除后再结算。"
+    />
 
     <el-empty
       v-if="!cart.loading && !cart.items.length"
@@ -203,17 +243,33 @@ async function buyAll() {
           <span v-if="!item.available" class="cart-row__bad">
             {{ item.unavailableReason ?? '当前不可购买' }}，请移除后结算
           </span>
+          <span v-else-if="item.stockInsufficient" class="cart-row__bad">
+            库存不足，当前仅剩 {{ item.stock }} 份，请减少购买数量后再结算
+          </span>
           <span v-else class="muted cart-row__stock">库存 {{ item.stock }}</span>
         </div>
         <span class="cart-row__price">{{ money(item.price) }}</span>
-        <el-input-number
-          :model-value="item.quantity"
-          :min="1"
-          :max="Math.max(1, Math.min(item.stock, 99))"
-          :disabled="!item.available"
-          size="small"
-          @update:model-value="changeQuantity(item, $event)"
-        />
+        <div class="cart-row__quantity">
+          <el-button
+            v-if="item.stockInsufficient"
+            size="small"
+            type="warning"
+            plain
+            @click="adjustToStock(item)"
+          >
+            调整为 {{ item.stock }} 份
+          </el-button>
+          <el-input-number
+            v-else
+            :key="`${item.foodId}-${quantityResetKeys[item.foodId] ?? 0}`"
+            :model-value="item.quantity"
+            :min="1"
+            :max="99"
+            :disabled="!item.available"
+            size="small"
+            @update:model-value="changeQuantity(item, $event)"
+          />
+        </div>
         <strong class="cart-row__subtotal">{{ money(item.price * item.quantity) }}</strong>
         <el-button
           :icon="Delete"
@@ -230,7 +286,7 @@ async function buyAll() {
         </span>
         <el-button
           type="primary"
-          :disabled="cart.hasUnavailable(group.merchantId)"
+          :disabled="cart.hasBlocked(group.merchantId)"
           @click="openCheckout(group.merchantId)"
         >
           去结算
@@ -245,7 +301,7 @@ async function buyAll() {
           <strong>{{ money(availableAmount) }}</strong>
         </span>
         <span v-if="hasBlockedShop" class="cart-paybar__hint">
-          含下架/售罄商品的店铺不参与一键买单
+          含下架/售罄或库存不足商品的店铺不参与一键买单
         </span>
       </div>
       <el-button
@@ -414,6 +470,10 @@ async function buyAll() {
   font-size: 12px;
 }
 
+.cart-row__quantity {
+  min-width: 0;
+}
+
 .cart-row__price {
   color: var(--ink-2);
   font-size: 13px;
@@ -489,7 +549,7 @@ async function buyAll() {
     display: none;
   }
 
-  .cart-row > .el-input-number {
+  .cart-row__quantity {
     grid-area: quantity;
   }
 

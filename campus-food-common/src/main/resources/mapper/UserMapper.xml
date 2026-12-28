@@ -131,7 +131,7 @@
     </select>
 
     <select id="selectPageByAdminFilter" resultType="com.campus.food.campusfood.vo.UserListVO">
-        SELECT id, nickname, phone, email, role_id AS roleId, status
+        SELECT id, nickname, avatar_url AS avatarUrl, phone, email, role_id AS roleId, status
         <include refid="Admin_User_Filter" />
         ORDER BY id DESC
         LIMIT #{offset}, #{size}

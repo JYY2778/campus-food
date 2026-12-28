@@ -69,13 +69,22 @@ export const useCartStore = defineStore('cart', () => {
         map.set(item.merchantId, group);
       }
       group.items.push(item);
-      if (item.available) group.amount += item.price * item.quantity;
+      if (item.available && !item.stockInsufficient) group.amount += item.price * item.quantity;
     }
     return [...map.values()];
   });
 
   function hasUnavailable(merchantId: number) {
     return items.value.some((item) => item.merchantId === merchantId && !item.available);
+  }
+
+  function hasStockInsufficient(merchantId: number) {
+    return items.value.some((item) => item.merchantId === merchantId && item.stockInsufficient);
+  }
+
+  /** 店铺存在下架/售罄或库存不足的商品时不能结算。 */
+  function hasBlocked(merchantId: number) {
+    return hasUnavailable(merchantId) || hasStockInsufficient(merchantId);
   }
 
   function quantityOf(foodId: number) {
@@ -121,6 +130,8 @@ export const useCartStore = defineStore('cart', () => {
     count,
     groups,
     hasUnavailable,
+    hasStockInsufficient,
+    hasBlocked,
     quantityOf,
     refresh,
     add,

@@ -203,6 +203,7 @@
         WHERE id = #{id}
     </update>
 
+    <!-- 原子扣库存：库存足够才更新，同时累加销量，防超卖 -->
     <update id="tryDecrementStock">
         UPDATE food_item
         SET stock = stock - #{qty},
@@ -213,6 +214,7 @@
           AND stock &gt;= #{qty}
     </update>
 
+    <!-- 取消订单回补库存，销量扣回但不小于 0 -->
     <update id="restoreStock">
         UPDATE food_item
         SET stock = stock + #{qty},

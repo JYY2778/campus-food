@@ -66,11 +66,13 @@ public class RecommendService {
      * @return 按推荐分倒序
      */
     public List<FoodRecommendVO> recommend(Long userId, int topN, int cap) {
+        // 1. 取可售候选；后续只在这批菜内打分排序。
         List<FoodItemVO> candidates = foodItemMapper.selectOnShelfForRecommend(cap);
         if (candidates.isEmpty()) {
             return List.of();
         }
 
+        // maxSales 用于销量归一化；初始化为 1，避免除以 0。
         int maxSales = 1;
         Map<Long, FoodItemVO> itemsById = new HashMap<>();
         Set<Long> candidateIds = new HashSet<>();
@@ -82,6 +84,7 @@ public class RecommendService {
             }
         }
 
+        // 2. 取用户口味与忌口；用户信息缺失时按空处理。
         UserInfo user = userFeignClient.getUserInfo(userId);
         List<String> userTastes = user == null
                 ? List.of()
@@ -90,20 +93,26 @@ public class RecommendService {
                 ? Set.of()
                 : TagTextUtil.parseTagSet(user.getDislikeIngredients());
 
+        // 3. 取模型快照（内部带 2 分钟缓存），并构造当前用户向量：评价 ∪ 浏览 ∪ 收藏。
         RecommendModelStore.Snapshot model = recommendModelStore.get(itemsById, maxSales);
         Map<Long, Double> userVector = UserItemMatrix.currentUserVector(
                 userId,
                 model.reviewMatrix(),
                 loadBrowseFoodIds(userId),
                 loadFavoriteFoodIds(userId));
+
+        // 已评价的菜不参与 CF 预测（仅影响 CF，规则/MLP 分支仍可能打分）。
         Set<Long> alreadyRated = new HashSet<>(UserItemMatrix.reviewsOf(userId, model.reviewMatrix()).keySet());
+        // 用户协同过滤：预测当前用户对各候选菜的 CF 分。
         Map<Long, Double> cfScores = UserBasedCollaborativeFilter.predict(
                 userId, userVector, model.reviewMatrix(), candidateIds, alreadyRated);
         RecommendMlp mlp = model.mlp();
         boolean mlpReady = mlp != null && mlp.isReady();
 
+        // 4. 逐菜过滤忌口并计算打分特征。
         List<FoodRecommendVO> scored = new ArrayList<>();
         for (FoodItemVO row : candidates) {
+            // 菜品食材命中任意忌口标签，直接跳过。
             if (TagTextUtil.containsAnyTag(TagTextUtil.parseTagSet(row.getIngredients()), dislikes)) {
                 continue;
             }
@@ -120,6 +129,7 @@ public class RecommendService {
             Double cf = cfScores.get(row.getId());
             double cfScore = cf == null ? 0 : cf;
             double raw;
+            // 三路分支，优先级：MLP > CF+规则 > 纯规则。
             if (mlpReady) {
                 raw = mlp.predict(userId, row.getId(), RecommendMlp.extraOf(cfScore, tagHit, avgNorm, salesNorm));
             } else if (cf != null) {
@@ -128,6 +138,7 @@ public class RecommendService {
                 raw = ruleScore;
             }
 
+            // 输出菜品信息 + 0~1 推荐分 + 命中的口味标签。
             FoodRecommendVO vo = new FoodRecommendVO();
             vo.setFood(stripRecommendOnlyFields(row));
             vo.setScore(FoodRecommendScorer.roundScore(raw));
@@ -137,6 +148,7 @@ public class RecommendService {
             scored.add(vo);
         }
 
+        // 5. 依次按推荐分、销量、ID 降序，截取 TopN。
         scored.sort(Comparator
                 .comparing(FoodRecommendVO::getScore, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(v -> v.getFood().getSalesCount(), Comparator.nullsLast(Comparator.reverseOrder()))
@@ -148,6 +160,7 @@ public class RecommendService {
     }
 
     private List<Long> loadBrowseFoodIds(Long userId) {
+        // Redis 读取失败或存在脏数据时跳过，不影响主流程。
         List<Long> ids = new ArrayList<>();
         try {
             List<String> raw = stringRedisTemplate.opsForList()
@@ -172,6 +185,7 @@ public class RecommendService {
     }
 
     private List<Long> loadFavoriteFoodIds(Long userId) {
+        // 收藏查询失败时按无收藏处理。
         try {
             List<Long> ids = recommendFavoriteMapper.selectFoodIdsByUser(userId);
             return ids == null ? List.of() : ids;
@@ -181,6 +195,7 @@ public class RecommendService {
     }
 
     private static double tagHitRate(List<String> userTastes, FoodItem food) {
+        // 口味命中率 = 命中的用户口味数 / 用户口味总数。
         List<String> hits = FoodRecommendScorer.matchedRecommendTags(userTastes, food);
         if (userTastes.isEmpty()) {
             return 0;

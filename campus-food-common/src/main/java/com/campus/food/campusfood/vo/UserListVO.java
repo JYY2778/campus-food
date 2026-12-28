@@ -17,6 +17,9 @@ public class UserListVO {
     /** 昵称 */
     private String nickname;
 
+    /** 头像 URL，可为空 */
+    private String avatarUrl;
+
     /** 手机号 */
     private String phone;
 

@@ -439,6 +439,7 @@ export interface MerchantCreateDTO {
 export interface UserListVO {
   id: number;
   nickname: string;
+  avatarUrl?: string | null;
   phone: string | null;
   email: string | null;
   roleId: RoleId;

@@ -41,23 +41,29 @@ public class RecommendModelStore {
      */
     public Snapshot get(Map<Long, FoodItemVO> items, int maxSales) {
         long now = System.currentTimeMillis();
+        // 命中 2 分钟内的快照，直接复用。
         Snapshot cached = snapshot;
         if (cached != null && now - cached.createdAtMs < TTL_MS) {
             return cached;
         }
+        // 双检锁：只允许一个线程重建，锁内再检查一次。
         synchronized (lock) {
             cached = snapshot;
             if (cached != null && now - cached.createdAtMs < TTL_MS) {
                 return cached;
             }
+            // 只取审核通过且展示中的评价。
             List<FoodRatingPair> pairs = foodReviewMapper.selectRatingPairs();
             if (pairs == null) {
                 pairs = List.of();
             }
+            // 评价 → 用户-菜品隐式评分矩阵。
             Map<Long, Map<Long, Double>> reviewMatrix = UserItemMatrix.fromReviews(pairs);
             RecommendMlp mlp = new RecommendMlp();
+            // 用同一批评价训练 MLP；items/maxSales 用于均分和销量特征。
             mlp.train(pairs, items == null ? Map.of() : items, maxSales);
             Snapshot fresh = new Snapshot(reviewMatrix, new ArrayList<>(pairs), mlp, now);
+            // 替换 volatile 快照，后续请求可见。
             snapshot = fresh;
             return fresh;
         }

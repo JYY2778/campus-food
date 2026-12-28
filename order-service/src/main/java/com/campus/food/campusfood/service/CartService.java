@@ -18,7 +18,7 @@ public interface CartService {
     List<CartItemVO> listMyCart();
 
     /**
-     * 加入购物车；已存在则累加，数量受库存与单件 99 上限约束。
+     * 加入购物车；已存在则累加。超过库存或单件 99 上限时抛业务异常，不自动截断。
      *
      * @param foodId   菜品 ID
      * @param quantity 数量，null 按 1 处理
@@ -27,7 +27,7 @@ public interface CartService {
     CartItemVO addItem(Long foodId, Integer quantity);
 
     /**
-     * 修改数量。
+     * 修改数量。超过当前库存时抛业务异常，不自动截断。
      *
      * @param foodId   菜品 ID
      * @param quantity 目标数量，1–99
