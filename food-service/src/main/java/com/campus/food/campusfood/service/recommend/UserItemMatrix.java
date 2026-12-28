@@ -32,10 +32,12 @@ public final class UserItemMatrix {
             if (pair == null || pair.getUserId() == null || pair.getFoodId() == null) {
                 continue;
             }
+            // 1~5 分映射到 0~1；非法分直接忽略。
             double value = RecommendSignals.reviewToImplicit(pair.getScore());
             if (value <= 0) {
                 continue;
             }
+            // 同一用户同一道菜多次评价，取较高分。
             putMax(matrix, pair.getUserId(), pair.getFoodId(), value);
         }
         return matrix;
@@ -55,6 +57,7 @@ public final class UserItemMatrix {
                                                       List<Long> browsedFoodIds,
                                                       List<Long> favoriteFoodIds) {
         Map<Long, Double> vector = new HashMap<>();
+        // 先放评价分，再与浏览/收藏权重取最大。
         if (userId != null && reviewMatrix != null) {
             Map<Long, Double> reviews = reviewMatrix.get(userId);
             if (reviews != null) {
@@ -92,6 +95,7 @@ public final class UserItemMatrix {
             if (foodId == null) {
                 continue;
             }
+            // 同一道菜取最大权重，不累加。
             Double old = vector.get(foodId);
             if (old == null || weight > old) {
                 vector.put(foodId, weight);

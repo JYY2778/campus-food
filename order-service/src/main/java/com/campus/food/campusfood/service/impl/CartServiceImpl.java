@@ -56,12 +56,9 @@ public class CartServiceImpl implements CartService {
         Long userId = requireLoginUser();
         List<CartItemVO> list = new ArrayList<>();
         for (CartItemRowVO row : userCartMapper.selectByUserId(userId)) {
-            CartItemVO vo = toVo(row);
-            if (Boolean.TRUE.equals(vo.getAvailable()) && vo.getQuantity() > vo.getStock()) {
-                vo.setQuantity(vo.getStock());
-                userCartMapper.updateQuantity(userId, row.getFoodId(), vo.getQuantity());
-            }
-            list.add(vo);
+            // 库存变化时保留用户填写的数量，只标记库存不足，由前端提示用户调整；
+            // 不在查询购物车时静默回写数量。
+            list.add(toVo(row));
         }
         return list;
     }
@@ -76,8 +73,15 @@ public class CartServiceImpl implements CartService {
         FoodItem food = requirePurchasableFood(foodId);
         CartItemRowVO existing = userCartMapper.selectByUserIdAndFoodId(userId, foodId);
         int current = existing == null || existing.getQuantity() == null ? 0 : existing.getQuantity();
-        int limit = Math.min(food.getStock(), MAX_QTY);
-        int target = Math.min(current + addQty, limit);
+        int target = current + addQty;
+        if (target > food.getStock()) {
+            throw new BizException(current > 0
+                    ? "库存不足，当前仅剩 " + food.getStock() + " 份，购物车中已有 " + current + " 份"
+                    : "库存不足，当前仅剩 " + food.getStock() + " 份");
+        }
+        if (target > MAX_QTY) {
+            throw new BizException("同一菜品最多加入 99 份");
+        }
 
         UserCartItem item = new UserCartItem();
         item.setUserId(userId);
@@ -97,8 +101,10 @@ public class CartServiceImpl implements CartService {
             throw new BizException("购物车中没有这道菜");
         }
         FoodItem food = requirePurchasableFood(foodId);
-        int target = Math.min(quantity, food.getStock());
-        userCartMapper.updateQuantity(userId, foodId, target);
+        if (quantity > food.getStock()) {
+            throw new BizException("库存不足，当前仅剩 " + food.getStock() + " 份");
+        }
+        userCartMapper.updateQuantity(userId, foodId, quantity);
         return toVo(userCartMapper.selectByUserIdAndFoodId(userId, foodId));
     }
 
@@ -182,6 +188,7 @@ public class CartServiceImpl implements CartService {
             reason = "今日售罄";
         }
         vo.setAvailable(reason == null);
+        vo.setStockInsufficient(reason == null && vo.getQuantity() > stock);
         vo.setUnavailableReason(reason);
         return vo;
     }

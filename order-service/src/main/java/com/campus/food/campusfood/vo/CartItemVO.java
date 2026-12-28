@@ -33,6 +33,9 @@ public class CartItemVO {
 
     private Boolean available;
 
+    /** 库存不足：购物车数量大于当前库存，需减少数量后才能结算 */
+    private Boolean stockInsufficient;
+
     /** 不可购买原因，例如“已下架”“今日售罄” */
     private String unavailableReason;
 }

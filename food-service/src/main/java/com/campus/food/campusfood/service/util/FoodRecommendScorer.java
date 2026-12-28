@@ -38,6 +38,7 @@ public final class FoodRecommendScorer {
         double tagPart = tagHitRate(userTastes, food);
         double scorePart = normalizedAvgScore(food.getAvgScore());
         double salesPart = normalizedSales(food.getSalesCount(), maxSalesInPool);
+        // 0.4×口味命中率 + 0.3×均分归一化 + 0.3×销量归一化。
         return WEIGHT_TAG * tagPart + WEIGHT_SCORE * scorePart + WEIGHT_SALES * salesPart;
     }
 

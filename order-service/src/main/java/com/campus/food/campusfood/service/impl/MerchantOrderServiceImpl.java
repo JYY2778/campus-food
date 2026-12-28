@@ -189,6 +189,7 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
         if (!OrderStatusSupport.PAID.equals(order.getStatus())) {
             throw new BizException("只有待接单的已支付订单可以接单");
         }
+        // 带原状态的条件更新：只有 PAID 能改为 ACCEPTED，防止重复接单。
         if (foodOrderMapper.acceptIfPaid(orderId, LocalDateTime.now()) != 1) {
             throw new BizException("只有待接单的已支付订单可以接单");
         }
@@ -222,10 +223,12 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
             throw new BizException("商家已接单或订单已结束，无法拒单");
         }
 
+        // 取消成功：回补库存并将销量扣回（最多扣到 0）。
         List<OrderItem> items = orderItemMapper.selectByOrderId(orderId);
         for (OrderItem item : items) {
             foodItemMapper.restoreStock(item.getFoodId(), item.getQuantity());
         }
+        // 支付记录状态改为退款。
         paymentRecordMapper.updateStatusByOrderId(orderId, PAY_STATUS_REFUND);
 
         // 取消后同步扣减原订单所属活动的效果统计。
@@ -254,6 +257,7 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
             throw new BizException("只有已接单的订单可以完成");
         }
 
+        // 条件更新：只有 ACCEPTED 能变为 COMPLETED，防止重复完成。
         if (foodOrderMapper.completeIfAccepted(orderId, LocalDateTime.now()) != 1) {
             throw new BizException("只有已接单的订单可以完成");
         }

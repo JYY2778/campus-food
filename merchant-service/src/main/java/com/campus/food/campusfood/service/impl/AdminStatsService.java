@@ -64,6 +64,7 @@ public class AdminStatsService {
         if (ChronoUnit.DAYS.between(fromDate, toDate) + 1 > EXPORT_MAX_DAYS) {
             throw new BizException("统计范围不能超过 " + EXPORT_MAX_DAYS + " 天");
         }
+        // 查询区间左闭右开：[from 当天 0 点, to 次日 0 点)。
         LocalDateTime start = fromDate.atStartOfDay();
         LocalDateTime end = toDate.plusDays(1).atStartOfDay();
 
@@ -72,6 +73,7 @@ public class AdminStatsService {
         vo.setTo(toDate.toString());
         vo.setOverview(statsMapper.selectOverview());
 
+        // 先为区间内每一天建 0 值行，保证没数据的日期也出现在趋势图中。
         Map<String, AdminStatsTrendVO> byDate = new LinkedHashMap<>();
         for (LocalDate d = fromDate; !d.isAfter(toDate); d = d.plusDays(1)) {
             AdminStatsTrendVO row = new AdminStatsTrendVO();
@@ -82,10 +84,12 @@ public class AdminStatsService {
             row.setPayAmount(BigDecimal.ZERO);
             byDate.put(d.toString(), row);
         }
+        // 三路实时聚合结果按日期合并到上面的连续趋势里。
         mergeNewUsers(byDate, adminStatsMapper.selectNewUserTrend(start, end));
         mergeActiveUsers(byDate, adminStatsMapper.selectActiveUserTrend(start, end));
         mergeOrders(byDate, adminStatsMapper.selectOrderTrend(start, end));
 
+        // 新增用户、有效订单数、有效订单金额：把每日值累加得到区间值。
         long newUsers = 0L;
         long rangeOrderCount = 0L;
         BigDecimal rangePayAmount = BigDecimal.ZERO;
@@ -99,8 +103,10 @@ public class AdminStatsService {
         vo.setNewUsers(newUsers);
         vo.setRangeOrderCount(rangeOrderCount);
         vo.setRangePayAmount(rangePayAmount);
+        // 区间活跃用户是整段内按 userId 去重，不能把每日活跃人数相加。
         vo.setActiveUsers(adminStatsMapper.countActiveUsers(start, end));
 
+        // 7 日留存：区间新用户中，注册满 1 天且不足 7 天内再次成功登录的人数。
         AdminStatsRetentionVO retention = adminStatsMapper.selectRetention(start, end);
         long cohort = retention == null || retention.getCohortCount() == null
                 ? 0L : retention.getCohortCount();
@@ -108,10 +114,12 @@ public class AdminStatsService {
                 ? 0L : retention.getRetainedCount();
         vo.setCohortCount(cohort);
         vo.setRetainedCount(retained);
+        // cohort 为 0 时避免除以 0；保留 4 位小数。
         double rate = cohort == 0 ? 0.0 : (double) retained / cohort;
         vo.setRetentionRate(Math.round(rate * 10000) / 10000.0);
         vo.setTrend(trend);
 
+        // 商家排行取前 10，分类销量结果为空时返回空列表。
         List<AdminStatsMerchantRankVO> ranking = adminStatsMapper.selectMerchantRanking(start, end, 10);
         vo.setMerchantRanking(ranking == null ? List.of() : ranking);
         List<AdminStatsCategoryVO> categories = adminStatsMapper.selectCategorySales(start, end);
@@ -124,6 +132,7 @@ public class AdminStatsService {
         if (rows == null) {
             return;
         }
+        // 只回填当天的新增用户数，保留其它指标的默认值。
         for (AdminStatsTrendVO row : rows) {
             AdminStatsTrendVO target = row == null ? null : byDate.get(row.getStatDate());
             if (target != null && row.getNewUsers() != null) {
@@ -137,6 +146,7 @@ public class AdminStatsService {
         if (rows == null) {
             return;
         }
+        // 只回填当天的活跃用户数。
         for (AdminStatsTrendVO row : rows) {
             AdminStatsTrendVO target = row == null ? null : byDate.get(row.getStatDate());
             if (target != null && row.getActiveUsers() != null) {
@@ -150,6 +160,7 @@ public class AdminStatsService {
         if (rows == null) {
             return;
         }
+        // 只回填当天的有效订单数和实付金额。
         for (AdminStatsTrendVO row : rows) {
             AdminStatsTrendVO target = row == null ? null : byDate.get(row.getStatDate());
             if (target != null) {
@@ -164,6 +175,7 @@ public class AdminStatsService {
     }
 
     private LocalDate parseOptionalDate(String value, LocalDate fallback) {
+        // 看板日期可省略：空值用调用方给的默认日期，非空按 yyyy-MM-dd 解析。
         if (value == null || value.trim().isEmpty()) {
             return fallback;
         }
@@ -180,6 +192,7 @@ public class AdminStatsService {
         if (ChronoUnit.DAYS.between(start, end) + 1 > EXPORT_MAX_DAYS) {
             throw new BizException("导出范围不能超过 " + EXPORT_MAX_DAYS + " 天");
         }
+        // 导出只读预统计表 stat_daily；没有记录时下面只输出表头。
         List<StatDaily> rows = statsMapper.selectDaily(start, end);
         StringBuilder csv = new StringBuilder();
         csv.append("stat_date,user_total,user_new,dau,order_cnt,gmv,review_cnt,merchant_active\n");

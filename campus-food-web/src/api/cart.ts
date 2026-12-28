@@ -11,6 +11,8 @@ export interface CartItemVO {
   stock: number;
   quantity: number;
   available: boolean;
+  /** 库存不足：购物车数量大于当前库存，需减少数量后才能结算 */
+  stockInsufficient: boolean;
   unavailableReason: string | null;
 }
 

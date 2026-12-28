@@ -83,7 +83,9 @@ public class UploadServiceImpl implements UploadService {
                 + LocalDate.now().format(DATE_PATH) + "/"
                 + UUID.randomUUID().toString().replace("-", "") + "." + ext;
 
+        //获得上传根目录
         Path root = Paths.get(uploadDir).toAbsolutePath().normalize();
+        //拼接根目录以及相对路径
         Path target = root.resolve(relativePath);
 
         try (InputStream in = file.getInputStream()) {

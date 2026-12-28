@@ -8,9 +8,13 @@ import org.springframework.util.StringUtils;
  */
 public final class OrderStatusSupport {
 
+    // 已支付、待接单
     public static final String PAID = "PAID";
+    // 商家已接单
     public static final String ACCEPTED = "ACCEPTED";
+    // 已完成
     public static final String COMPLETED = "COMPLETED";
+    // 已取消
     public static final String CANCELLED = "CANCELLED";
 
     private OrderStatusSupport() {
