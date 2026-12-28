@@ -16,6 +16,7 @@ const size = 10;
 const data = ref<PageVO<UserListVO>>();
 const loading = ref(true);
 const error = ref<unknown>();
+const avatarFailed = ref<Record<number, boolean>>({});
 
 const ROLE_HINTS: Record<number, string> = {
   1: '学生：普通用户身份，可提交商家入驻申请。',
@@ -29,6 +30,7 @@ function roleHint(roleId: number) {
 async function load() {
   loading.value = true;
   error.value = undefined;
+  avatarFailed.value = {};
   try {
     data.value = await listUsers({
       keyword: keyword.value.trim() || undefined,
@@ -111,7 +113,15 @@ async function changeStatus(row: UserListVO) {
         <el-table-column label="昵称" min-width="150">
           <template #default="{ row }">
             <div style="display: flex; align-items: center; gap: 9px">
-              <span class="avatar-initial" style="width: 30px; height: 30px; font-size: 12px">
+              <img
+                v-if="row.avatarUrl && !avatarFailed[row.id]"
+                :src="row.avatarUrl"
+                :alt="row.nickname"
+                class="avatar-photo"
+                style="width: 30px; height: 30px; object-fit: cover"
+                @error="avatarFailed[row.id] = true"
+              />
+              <span v-else class="avatar-initial" style="width: 30px; height: 30px; font-size: 12px">
                 {{ row.nickname.slice(0, 1) }}
               </span>
               <strong style="font-size: 13px">{{ row.nickname }}</strong>

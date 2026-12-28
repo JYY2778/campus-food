@@ -455,8 +455,7 @@ loadReminders();
             <el-form-item label="专业">
               <el-input v-model="form.major" maxlength="40" placeholder="如：软件工程" />
             </el-form-item>
-            <el-form-item label="头像链接" class="span-2">
-              <el-input v-model="form.avatarUrl" placeholder="https://…（可填图片地址或 /uploads/ 路径）" />
+            <el-form-item label="头像" class="span-2">
               <ImageUpload biz-type="AVATAR" @uploaded="form.avatarUrl = $event" />
             </el-form-item>
             <el-form-item label="口味标签" class="span-2">

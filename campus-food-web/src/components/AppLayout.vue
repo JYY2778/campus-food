@@ -21,6 +21,7 @@ import {
   User,
 } from '@element-plus/icons-vue';
 import { getInboxUnreadCount } from '@/api/user';
+import { listOrders } from '@/api/order';
 import { ROLE, ROLE_LABEL, homeForRole } from '@/lib/session';
 import { useAuthStore } from '@/stores/auth';
 import { useCartStore } from '@/stores/cart';
@@ -188,6 +189,7 @@ watch(
   () => route.fullPath,
   () => {
     drawerOpen.value = false;
+    void loadOngoingOrderCount();
   },
 );
 
@@ -237,7 +239,42 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('campus:inbox-read', loadUnreadCount);
   if (inboxTimer) window.clearInterval(inboxTimer);
+  if (ordersTimer) window.clearInterval(ordersTimer);
 });
+
+const ongoingOrderCount = ref(0);
+let ordersTimer: number | undefined;
+
+/** 侧边栏“我的订单”角标：只统计进行中（待接单 + 已接单）的订单。 */
+async function loadOngoingOrderCount() {
+  if (!auth.user) {
+    ongoingOrderCount.value = 0;
+    return;
+  }
+  try {
+    const data = await listOrders({ status: 'ONGOING', page: 1, size: 1 });
+    ongoingOrderCount.value = data.total ?? 0;
+  } catch {
+    // 订单角标失败不打扰页面
+  }
+}
+
+watch(
+  () => auth.user?.id,
+  (userId) => {
+    if (ordersTimer) {
+      window.clearInterval(ordersTimer);
+      ordersTimer = undefined;
+    }
+    if (userId == null) {
+      ongoingOrderCount.value = 0;
+      return;
+    }
+    void loadOngoingOrderCount();
+    ordersTimer = window.setInterval(() => void loadOngoingOrderCount(), 30000);
+  },
+  { immediate: true },
+);
 
 function handleCommand(command: string) {
   if (command === 'logout') {
@@ -280,6 +317,12 @@ function handleCommand(command: string) {
             </span>
             <span v-if="item.to === '/friends' && unread" class="nav-badge">
               {{ unread > 99 ? '99+' : unread }}
+            </span>
+            <span v-if="item.to === '/inbox' && unreadCount" class="nav-badge">
+              {{ unreadCount > 99 ? '99+' : unreadCount }}
+            </span>
+            <span v-if="item.to === '/orders' && ongoingOrderCount" class="nav-badge">
+              {{ ongoingOrderCount > 99 ? '99+' : ongoingOrderCount }}
             </span>
           </router-link>
         </div>
