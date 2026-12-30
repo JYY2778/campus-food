@@ -38,4 +38,9 @@ public interface MerchantOrderStatsMapper {
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end,
             @Param("limit") int limit);
+
+    /** 区间内全部菜品的销售明细，不限条数 */
+    List<OrderFoodStatVO> selectFoodStats(@Param("merchantIds") List<Long> merchantIds,
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end);
 }

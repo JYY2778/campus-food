@@ -14,6 +14,7 @@ const MAPS: Record<Kind, Record<string, { label: string; type: TagType }>> = {
     PENDING_PAY: { label: '待支付', type: 'warning' },
     PAID: { label: '待接单', type: 'warning' },
     ACCEPTED: { label: '已接单', type: 'primary' },
+    DELIVERING: { label: '配送中', type: 'primary' },
     COMPLETED: { label: '已完成', type: 'success' },
     CANCELLED: { label: '已取消', type: 'info' },
   },

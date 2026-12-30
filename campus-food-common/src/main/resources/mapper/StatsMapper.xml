@@ -9,7 +9,7 @@
                (SELECT COUNT(*) FROM food_order)                    AS orderCount,
                (SELECT COALESCE(SUM(pay_amount), 0)
                 FROM food_order
-                WHERE status IN ('PAID', 'ACCEPTED', 'COMPLETED'))  AS payAmount
+                WHERE status IN ('PAID', 'ACCEPTED', 'DELIVERING', 'COMPLETED'))  AS payAmount
     </select>
 
     <select id="selectDaily" resultType="com.campus.food.campusfood.entity.StatDaily">

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.campus.food.campusfood.common.SocialRedisKeys;
+import com.campus.food.campusfood.dto.InboxCreateDTO;
 import com.campus.food.campusfood.entity.FriendRequest;
 import com.campus.food.campusfood.entity.Friendship;
 import com.campus.food.campusfood.exception.BizException;
@@ -136,7 +137,9 @@ public class SocialFriendService {
         request.setStatus(STATUS_PENDING);
         friendRequestMapper.insert(request);
 
-        return toVo(friendRequestMapper.selectById(request.getId()));
+        FriendRequest saved = friendRequestMapper.selectById(request.getId());
+        notifyNewFriendRequest(saved == null ? request : saved, curId);
+        return toVo(saved == null ? request : saved);
     }
 
     /**
@@ -195,7 +198,59 @@ public class SocialFriendService {
         // update 会按主键覆盖状态，此时只有一条待处理记录会走到这里
         friendRequestMapper.update(request);
 
-        return toVo(friendRequestMapper.selectById(request.getId()));
+        FriendRequest saved = friendRequestMapper.selectById(request.getId());
+        notifyFriendRequestResult(saved == null ? request : saved, curId, STATUS_ACCEPTED.equals(targetStatus));
+        return toVo(saved == null ? request : saved);
+    }
+
+    /**
+     * 给被申请人发站内信，提醒对方有新的好友申请。
+     *
+     * @param request    已落库的好友申请
+     * @param fromUserId 申请人
+     */
+    private void notifyNewFriendRequest(FriendRequest request, Long fromUserId) {
+        String nickname = "同学";
+        try {
+            UserInfo from = support.loadUser(fromUserId);
+            if (from.getNickname() != null && !from.getNickname().isBlank()) {
+                nickname = from.getNickname();
+            }
+        } catch (BizException e) {
+            // 昵称取不到时用兜底称呼，不影响站内信
+        }
+        String message = request.getMessage() == null || request.getMessage().isBlank()
+                ? "" : "：" + request.getMessage();
+        support.notifyInbox(new InboxCreateDTO(
+                request.getToUserId(), "FRIEND", "新的好友申请",
+                "「" + nickname + "」请求添加你为好友" + message + "，请到「好友与聊天 → 好友申请」处理。",
+                "FRIEND_REQUEST", request.getId()));
+    }
+
+    /**
+     * 给申请人发站内信，告知好友申请的处理结果。
+     *
+     * @param request  已处理的好友申请
+     * @param handlerId 处理人（被申请人）
+     * @param accepted  是否同意
+     */
+    private void notifyFriendRequestResult(FriendRequest request, Long handlerId, boolean accepted) {
+        String nickname = "对方";
+        try {
+            UserInfo handler = support.loadUser(handlerId);
+            if (handler.getNickname() != null && !handler.getNickname().isBlank()) {
+                nickname = handler.getNickname();
+            }
+        } catch (BizException e) {
+            // 昵称取不到时用兜底称呼，不影响站内信
+        }
+        String title = accepted ? "好友申请已通过" : "好友申请被拒绝";
+        String content = accepted
+                ? "「" + nickname + "」已同意你的好友申请，快去打个招呼吧。"
+                : "「" + nickname + "」拒绝了你的好友申请。";
+        support.notifyInbox(new InboxCreateDTO(
+                request.getFromUserId(), "FRIEND", title, content,
+                "FRIEND_REQUEST", request.getId()));
     }
 
     /**

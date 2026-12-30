@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, onUnmounted, ref, watch, type Component as VueComponent } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElNotification } from 'element-plus';
 import {
   ArrowDown,
   Bell,
@@ -25,7 +25,7 @@ import { listOrders } from '@/api/order';
 import { ROLE, ROLE_LABEL, homeForRole } from '@/lib/session';
 import { useAuthStore } from '@/stores/auth';
 import { useCartStore } from '@/stores/cart';
-import { getUnreadCount } from '@/api/social';
+import { getFriendRequests, getUnreadCount } from '@/api/social';
 
 interface NavItem {
   to: string;
@@ -134,6 +134,42 @@ watch(
 const unread = ref(0);
 let unreadTimer: number | undefined;
 
+/** 待处理的好友申请数：并入「好友与聊天」角标，并在有新增时弹出提示 */
+const friendRequestCount = ref(0);
+let friendRequestTimer: number | undefined;
+let lastFriendRequestCount = -1;
+const friendBadgeCount = computed(() => unread.value + friendRequestCount.value);
+
+async function refreshFriendRequests(notify = false) {
+  if (!auth.user) {
+    friendRequestCount.value = 0;
+    lastFriendRequestCount = -1;
+    return;
+  }
+  try {
+    const list = await getFriendRequests();
+    const count = list.length;
+    if (notify && lastFriendRequestCount >= 0 && count > lastFriendRequestCount) {
+      ElNotification({
+        title: '新的好友申请',
+        message: `你有 ${count} 条好友申请待处理，点击前往查看。`,
+        type: 'info',
+        onClick: () => {
+          void router.push({ path: '/friends', query: { tab: 'requests' } });
+        },
+      });
+    }
+    friendRequestCount.value = count;
+    lastFriendRequestCount = count;
+  } catch {
+    /* 好友申请角标失败不打扰页面 */
+  }
+}
+
+function onFriendRequestsChanged() {
+  void refreshFriendRequests();
+}
+
 async function refreshUnread() {
   if (!auth.user) {
     unread.value = 0;
@@ -153,20 +189,33 @@ watch(
       window.clearInterval(unreadTimer);
       unreadTimer = undefined;
     }
+    if (friendRequestTimer) {
+      window.clearInterval(friendRequestTimer);
+      friendRequestTimer = undefined;
+    }
     if (userId == null) {
       unread.value = 0;
+      friendRequestCount.value = 0;
+      lastFriendRequestCount = -1;
       return;
     }
     void refreshUnread();
+    void refreshFriendRequests();
     unreadTimer = window.setInterval(() => void refreshUnread(), 25000);
+    friendRequestTimer = window.setInterval(() => void refreshFriendRequests(true), 30000);
   },
   { immediate: true },
 );
 
-onMounted(() => window.addEventListener('campus:chat-read', refreshUnread));
+onMounted(() => {
+  window.addEventListener('campus:chat-read', refreshUnread);
+  window.addEventListener('campus:friend-requests-changed', onFriendRequestsChanged);
+});
 onUnmounted(() => {
   window.removeEventListener('campus:chat-read', refreshUnread);
+  window.removeEventListener('campus:friend-requests-changed', onFriendRequestsChanged);
   if (unreadTimer) window.clearInterval(unreadTimer);
+  if (friendRequestTimer) window.clearInterval(friendRequestTimer);
 });
 
 const navSections = computed<NavSection[]>(() => {
@@ -315,8 +364,12 @@ function handleCommand(command: string) {
             <span v-if="item.to === '/cart' && cart.count" class="nav-badge">
               {{ cart.count > 99 ? '99+' : cart.count }}
             </span>
-            <span v-if="item.to === '/friends' && unread" class="nav-badge">
-              {{ unread > 99 ? '99+' : unread }}
+            <span
+              v-if="item.to === '/friends' && friendBadgeCount"
+              class="nav-badge"
+              :title="`${unread} 条聊天未读 · ${friendRequestCount} 条好友申请`"
+            >
+              {{ friendBadgeCount > 99 ? '99+' : friendBadgeCount }}
             </span>
             <span v-if="item.to === '/inbox' && unreadCount" class="nav-badge">
               {{ unreadCount > 99 ? '99+' : unreadCount }}

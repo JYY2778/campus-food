@@ -2,9 +2,12 @@ package com.campus.food.campusfood.service.impl;
 
 import java.util.Map;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.campus.food.campusfood.common.UserContext;
+import com.campus.food.campusfood.dto.InboxCreateDTO;
 import com.campus.food.campusfood.exception.BizException;
 import com.campus.food.campusfood.feign.UserFeignClient;
 import com.campus.food.campusfood.feign.UserInfo;
@@ -23,6 +26,8 @@ import feign.FeignException;
  */
 @Component
 public class SocialSupport {
+
+    private static final Logger log = LoggerFactory.getLogger(SocialSupport.class);
 
     private final UserFeignClient userFeignClient;
 
@@ -90,5 +95,18 @@ public class SocialSupport {
         }
         userCache.put(userId, info);
         return info;
+    }
+
+    /**
+     * 给用户发一条站内信。通知失败只记日志，不能影响好友申请等主流程。
+     *
+     * @param dto 站内信内容
+     */
+    public void notifyInbox(InboxCreateDTO dto) {
+        try {
+            userFeignClient.createInbox(dto);
+        } catch (Exception e) {
+            log.warn("站内信发送失败, userId={}, title={}", dto.getUserId(), dto.getTitle(), e);
+        }
     }
 }

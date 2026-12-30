@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FriendActivity from '@/components/FriendActivity.vue';
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ChatDotRound, Lock, Plus } from '@element-plus/icons-vue';
@@ -28,7 +28,8 @@ const router = useRouter();
 const route = useRoute();
 
 const initialTab = typeof route.query.tab === 'string' ? route.query.tab : 'friends';
-const tab = ref(['friends', 'groups', 'requests', 'blacklist', 'feed'].includes(initialTab) ? initialTab : 'friends');
+const tabs = ['friends', 'groups', 'requests', 'blacklist', 'feed'];
+const tab = ref(tabs.includes(initialTab) ? initialTab : 'friends');
 const friends = ref<FriendVo[]>([]);
 const requests = ref<FriendRequestVo[]>([]);
 const blacklist = ref<BlacklistItemVO[]>([]);
@@ -57,6 +58,7 @@ async function loadAll() {
     requests.value = requestList;
     blacklist.value = blackList;
     sessions.value = sessionList;
+    window.dispatchEvent(new Event('campus:friend-requests-changed'));
   } catch (err) {
     ElMessage.error(errText(err));
   } finally {
@@ -86,6 +88,13 @@ const unreadTotal = computed(() =>
 );
 
 onMounted(() => void loadAll());
+
+watch(
+  () => route.query.tab,
+  (value) => {
+    if (typeof value === 'string' && tabs.includes(value)) tab.value = value;
+  },
+);
 
 async function openChat(friend: FriendVo) {
   actionKey.value = `chat-${friend.id}`;
@@ -272,6 +281,18 @@ async function submitAdd() {
         <el-button type="primary" :icon="Plus" @click="openAddDialog">添加好友</el-button>
       </template>
     </PageHeader>
+
+    <el-alert
+      v-if="requests.length && tab !== 'requests'"
+      class="friend-request-tip"
+      type="warning"
+      show-icon
+      :closable="false"
+      :title="`你有 ${requests.length} 条新的好友申请等待处理`"
+      style="margin-bottom: 14px"
+    >
+      <el-button link type="primary" @click="tab = 'requests'">去处理</el-button>
+    </el-alert>
 
     <el-tabs v-model="tab" class="page-tabs">
       <el-tab-pane :label="`好友 ${friends.length}${unreadTotal ? ' · ' + unreadTotal + ' 条未读' : ''}`" name="friends">

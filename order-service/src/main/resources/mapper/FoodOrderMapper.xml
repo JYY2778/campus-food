@@ -45,7 +45,7 @@
         FROM food_order
         WHERE campaign_id = #{campaignId}
           AND user_id = #{userId}
-          AND status IN ('PAID', 'ACCEPTED', 'COMPLETED')
+          AND status IN ('PAID', 'ACCEPTED', 'DELIVERING', 'COMPLETED')
     </select>
 
     <!-- 只有 PAID 可以接单 -->
@@ -57,13 +57,21 @@
           AND status = 'PAID'
     </update>
 
-    <!-- 只有 ACCEPTED 可以完成 -->
-    <update id="completeIfAccepted">
+    <!-- 只有 ACCEPTED 可以开始配送 -->
+    <update id="deliverIfAccepted">
+        UPDATE food_order
+        SET status = 'DELIVERING'
+        WHERE id = #{id}
+          AND status = 'ACCEPTED'
+    </update>
+
+    <!-- 只有 DELIVERING 可以完成 -->
+    <update id="completeIfDelivering">
         UPDATE food_order
         SET status = 'COMPLETED',
             completed_at = #{completedAt}
         WHERE id = #{id}
-          AND status = 'ACCEPTED'
+          AND status = 'DELIVERING'
     </update>
 
     <select id="countByUserId" resultType="int">
@@ -72,7 +80,7 @@
         WHERE user_id = #{userId}
         <if test="status != null and status != ''">
             <choose>
-                <when test='status == "ONGOING"'>AND status IN ('PAID', 'ACCEPTED')</when>
+                <when test='status == "ONGOING"'>AND status IN ('PAID', 'ACCEPTED', 'DELIVERING')</when>
                 <otherwise>AND status = #{status}</otherwise>
             </choose>
         </if>
@@ -85,7 +93,7 @@
         WHERE user_id = #{userId}
         <if test="status != null and status != ''">
             <choose>
-                <when test='status == "ONGOING"'>AND status IN ('PAID', 'ACCEPTED')</when>
+                <when test='status == "ONGOING"'>AND status IN ('PAID', 'ACCEPTED', 'DELIVERING')</when>
                 <otherwise>AND status = #{status}</otherwise>
             </choose>
         </if>

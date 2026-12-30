@@ -497,7 +497,18 @@ export interface MerchantOrderStatsVO {
     amount: number;
   }[];
   topFoods: {
+    foodId?: number;
     foodName: string;
+    categoryName?: string;
+    orderCount?: number;
+    quantity: number;
+    amount: number;
+  }[];
+  foods?: {
+    foodId: number;
+    foodName: string;
+    categoryName: string;
+    orderCount: number;
     quantity: number;
     amount: number;
   }[];

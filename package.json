@@ -11,5 +11,8 @@
     "preview": "npm run preview --workspace campus-food-web --",
     "mock": "npm run mock --workspace campus-food-web --",
     "demo": "npm run demo --workspace campus-food-web --"
+  },
+  "dependencies": {
+    "element-plus": "^2.14.10"
   }
 }

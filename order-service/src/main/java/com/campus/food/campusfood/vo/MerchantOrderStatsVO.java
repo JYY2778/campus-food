@@ -6,7 +6,7 @@ import java.util.List;
 import lombok.Data;
 
 /**
- * 商家订单统计面板：汇总 + 每日趋势 + 分类销量 + 热销菜品。
+ * 商家订单统计面板：汇总 + 每日趋势 + 分类销量 + 热销菜品 + 完整菜品明细。
  *
  * @author yang
  * @since 2026-12-18
@@ -30,4 +30,7 @@ public class MerchantOrderStatsVO {
     private List<OrderCategoryStatVO> categories;
 
     private List<OrderFoodStatVO> topFoods;
+
+    /** 区间内全部菜品的销售明细（按销量倒序），供商家查看更细的统计 */
+    private List<OrderFoodStatVO> foods;
 }
