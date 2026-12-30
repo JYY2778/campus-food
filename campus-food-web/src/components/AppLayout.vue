@@ -26,6 +26,7 @@ import { ROLE, ROLE_LABEL, homeForRole } from '@/lib/session';
 import { useAuthStore } from '@/stores/auth';
 import { useCartStore } from '@/stores/cart';
 import { getFriendRequests, getUnreadCount } from '@/api/social';
+import type { ChatSocketMessage } from '@/types';
 
 interface NavItem {
   to: string;
@@ -130,7 +131,7 @@ watch(
   },
 );
 
-/* 好友与聊天未读角标：登录后每 25 秒刷新，进入会话后由事件立即刷新 */
+/* 好友与聊天未读角标：WebSocket 实时更新，每 25 秒轮询作为兜底；进入会话后由事件立即刷新 */
 const unread = ref(0);
 let unreadTimer: number | undefined;
 
@@ -182,6 +183,167 @@ async function refreshUnread() {
   }
 }
 
+/* ---------------- WebSocket 实时通知 ---------------- */
+let notificationSocket: WebSocket | null = null;
+let notificationReconnectTimer: number | undefined;
+let notificationHeartbeatTimer: number | undefined;
+let notificationRetry = 0;
+
+function stopNotificationHeartbeat() {
+  if (notificationHeartbeatTimer) {
+    window.clearInterval(notificationHeartbeatTimer);
+    notificationHeartbeatTimer = undefined;
+  }
+}
+
+function disconnectNotificationSocket() {
+  if (notificationReconnectTimer) {
+    window.clearTimeout(notificationReconnectTimer);
+    notificationReconnectTimer = undefined;
+  }
+  stopNotificationHeartbeat();
+  const socket = notificationSocket;
+  notificationSocket = null;
+  if (socket) {
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onerror = null;
+    socket.onclose = null;
+    try {
+      socket.close();
+    } catch {
+      // 连接已断开时忽略
+    }
+  }
+}
+
+function scheduleNotificationReconnect() {
+  if (notificationReconnectTimer || !auth.user?.token) return;
+  const delay = Math.min(30000, 1000 * 2 ** Math.min(notificationRetry, 5));
+  notificationRetry += 1;
+  notificationReconnectTimer = window.setTimeout(() => {
+    notificationReconnectTimer = undefined;
+    connectNotificationSocket();
+  }, delay);
+}
+
+function startNotificationHeartbeat() {
+  stopNotificationHeartbeat();
+  notificationHeartbeatTimer = window.setInterval(() => {
+    if (notificationSocket?.readyState === WebSocket.OPEN) {
+      notificationSocket.send(JSON.stringify({ type: 'PING' }));
+    }
+  }, 25000);
+}
+
+function openChatFromMessage(message: ChatSocketMessage) {
+  const query: Record<string, string> = {};
+  if (message.sessionType === 2) {
+    query.sessionType = '2';
+  } else if (message.fromNickname) {
+    query.peerName = message.fromNickname;
+  }
+  void router.push({ name: 'chat', params: { sessionId: message.sessionId }, query });
+}
+
+function handleSocketMessage(raw: string) {
+  let data: Record<string, unknown>;
+  try {
+    data = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    return;
+  }
+  const type = String(data.type ?? '');
+  if (type === 'CHAT_MESSAGE') {
+    const message = data as unknown as ChatSocketMessage;
+    const inCurrentChat =
+      route.name === 'chat' && Number(route.params.sessionId) === Number(message.sessionId);
+    window.dispatchEvent(new CustomEvent('campus:chat-message', { detail: message }));
+    void refreshUnread();
+    if (!inCurrentChat) {
+      const name = message.fromNickname || '好友';
+      const text = String(message.content ?? '').trim();
+      const preview = message.msgType === 'IMAGE'
+        ? '[图片]'
+        : text.length > 40
+          ? `${text.slice(0, 40)}…`
+          : text;
+      ElNotification({
+        title: '收到新消息',
+        message: `${name}${preview ? `：${preview}` : ' 发来一条新消息'}`,
+        type: 'info',
+        onClick: () => openChatFromMessage(message),
+      });
+    }
+    return;
+  }
+  if (type === 'FRIEND_REQUEST') {
+    const from = String(data.fromNickname ?? '同学');
+    const note = String(data.message ?? '').trim();
+    ElNotification({
+      title: '新的好友申请',
+      message: `「${from}」请求添加你为好友${note ? `：${note}` : ''}`,
+      type: 'info',
+      onClick: () => {
+        void router.push({ path: '/friends', query: { tab: 'requests' } });
+      },
+    });
+    void refreshFriendRequests();
+    void loadUnreadCount();
+    return;
+  }
+  if (type === 'FRIEND_REQUEST_RESULT') {
+    ElNotification({
+      title: String(data.title ?? '好友申请有新进展'),
+      message: String(data.content ?? ''),
+      type: data.accepted ? 'success' : 'info',
+      onClick: () => {
+        void router.push('/inbox');
+      },
+    });
+    void loadUnreadCount();
+  }
+}
+
+function connectNotificationSocket() {
+  const token = auth.user?.token;
+  if (!token || typeof WebSocket === 'undefined') return;
+  if (
+    notificationSocket &&
+    (notificationSocket.readyState === WebSocket.OPEN ||
+      notificationSocket.readyState === WebSocket.CONNECTING)
+  ) {
+    return;
+  }
+  const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  const socket = new WebSocket(
+    `${scheme}://${window.location.host}/api/ws/notifications?token=${encodeURIComponent(token)}`,
+  );
+  notificationSocket = socket;
+  socket.onopen = () => {
+    if (notificationSocket !== socket) return;
+    notificationRetry = 0;
+    startNotificationHeartbeat();
+    void refreshUnread();
+    void refreshFriendRequests();
+  };
+  socket.onmessage = (event) => {
+    if (notificationSocket !== socket) return;
+    handleSocketMessage(String(event.data));
+  };
+  socket.onerror = () => {
+    if (notificationSocket === socket) {
+      socket.close();
+    }
+  };
+  socket.onclose = () => {
+    if (notificationSocket !== socket) return;
+    notificationSocket = null;
+    stopNotificationHeartbeat();
+    scheduleNotificationReconnect();
+  };
+}
+
 watch(
   () => auth.user?.id,
   (userId) => {
@@ -193,12 +355,15 @@ watch(
       window.clearInterval(friendRequestTimer);
       friendRequestTimer = undefined;
     }
+    disconnectNotificationSocket();
     if (userId == null) {
       unread.value = 0;
       friendRequestCount.value = 0;
       lastFriendRequestCount = -1;
       return;
     }
+    notificationRetry = 0;
+    connectNotificationSocket();
     void refreshUnread();
     void refreshFriendRequests();
     unreadTimer = window.setInterval(() => void refreshUnread(), 25000);
@@ -214,6 +379,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('campus:chat-read', refreshUnread);
   window.removeEventListener('campus:friend-requests-changed', onFriendRequestsChanged);
+  disconnectNotificationSocket();
   if (unreadTimer) window.clearInterval(unreadTimer);
   if (friendRequestTimer) window.clearInterval(friendRequestTimer);
 });

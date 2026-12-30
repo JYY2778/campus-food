@@ -3,6 +3,7 @@ package com.campus.food.campusfood.service.impl;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,7 @@ import com.campus.food.campusfood.vo.ChatMessagePageVO;
 import com.campus.food.campusfood.vo.ChatMessageVO;
 import com.campus.food.campusfood.vo.ChatSessionVO;
 import com.campus.food.campusfood.vo.PeerUnreadVO;
+import com.campus.food.campusfood.ws.NotificationWebSocketHandler;
 
 /**
  * 私聊/群聊服务：会话创建、消息列表、发送、撤回、已读与未读统计。
@@ -83,6 +85,7 @@ public class SocialChatService {
     private final ChatMessageRepository chatMessageRepository;
     private final FriendshipMapper friendshipMapper;
     private final SocialSupport support;
+    private final NotificationWebSocketHandler notificationWebSocketHandler;
 
     /**
      * 构造注入会话、消息、关系 Mapper，Mongo 仓库与共享支撑。
@@ -96,6 +99,7 @@ public class SocialChatService {
      * @param chatMessageRepository   Mongo 消息正文
      * @param friendshipMapper        好友关系 Mapper，私聊建会话/发消息前校验好友
      * @param support                 社交共享支撑
+     * @param notificationWebSocketHandler 消息实时推送
      */
     public SocialChatService(ChatSessionMapper chatSessionMapper,
             ChatSessionMemberMapper chatSessionMemberMapper,
@@ -105,7 +109,8 @@ public class SocialChatService {
             UserBlacklistMapper userBlacklistMapper,
             ChatMessageRepository chatMessageRepository,
             FriendshipMapper friendshipMapper,
-            SocialSupport support) {
+            SocialSupport support,
+            NotificationWebSocketHandler notificationWebSocketHandler) {
         this.chatSessionMapper = chatSessionMapper;
         this.chatSessionMemberMapper = chatSessionMemberMapper;
         this.chatGroupMapper = chatGroupMapper;
@@ -115,6 +120,7 @@ public class SocialChatService {
         this.chatMessageRepository = chatMessageRepository;
         this.friendshipMapper = friendshipMapper;
         this.support = support;
+        this.notificationWebSocketHandler = notificationWebSocketHandler;
     }
 
     /**
@@ -410,7 +416,46 @@ public class SocialChatService {
         }
 
         Map<Long, UserInfo> nickCache = new HashMap<>();
-        return toMessageVo(saved, curId, nickCache);
+        ChatMessageVO vo = toMessageVo(saved, curId, nickCache);
+        pushNewMessage(session, curId, vo, nickCache);
+        return vo;
+    }
+
+    /**
+     * 把新消息实时推给会话内其他在线成员；不在线/发送失败不影响消息落库结果。
+     *
+     * @param session     所属会话
+     * @param fromUserId  发送者
+     * @param message     已转换成视图的消息（含 msgId/createdAt）
+     * @param userCache   本页用户信息缓存
+     */
+    private void pushNewMessage(ChatSession session, Long fromUserId, ChatMessageVO message,
+            Map<Long, UserInfo> userCache) {
+        UserInfo sender = support.loadUserCached(fromUserId, userCache);
+        String nickname = sender == null || sender.getNickname() == null || sender.getNickname().isBlank()
+                ? "好友" : sender.getNickname();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "CHAT_MESSAGE");
+        payload.put("sessionId", session.getId());
+        payload.put("sessionType", session.getSessionType());
+        payload.put("msgId", message.getMsgId());
+        payload.put("clientMsgId", message.getClientMsgId());
+        payload.put("fromUserId", fromUserId);
+        payload.put("fromNickname", nickname);
+        payload.put("fromAvatarUrl", sender == null ? null : sender.getAvatarUrl());
+        payload.put("msgType", message.getMsgType());
+        payload.put("content", message.getContent());
+        payload.put("createdAt", message.getCreatedAt() == null ? null : message.getCreatedAt().toString());
+
+        List<Long> memberIds = chatSessionMemberMapper.selectUserIdsBySessionId(session.getId());
+        if (memberIds == null) {
+            return;
+        }
+        for (Long memberId : memberIds) {
+            if (memberId != null && !memberId.equals(fromUserId)) {
+                notificationWebSocketHandler.sendToUser(memberId, payload);
+            }
+        }
     }
 
     /**

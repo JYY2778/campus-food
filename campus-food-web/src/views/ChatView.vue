@@ -7,7 +7,7 @@ import { getMessages, markSessionRead, recallMessage, sendMessage } from '@/api/
 import { errText } from '@/api/http';
 import { useAuthStore } from '@/stores/auth';
 import { formatMonthDayTime } from '@/lib/format';
-import type { ChatMessageVO } from '@/types';
+import type { ChatMessageVO, ChatSocketMessage } from '@/types';
 import ImageUpload from '@/components/ImageUpload.vue';
 
 type UiChatMessage = ChatMessageVO & {
@@ -266,6 +266,27 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
+function onSocketChatMessage(event: Event) {
+  const detail = (event as CustomEvent<ChatSocketMessage>).detail;
+  if (!detail || Number(detail.sessionId) !== sessionId.value) return;
+  if (messages.value.some((row) => row.msgId === detail.msgId)) return;
+  const incoming: UiChatMessage = {
+    msgId: detail.msgId,
+    clientMsgId: detail.clientMsgId ?? null,
+    sessionId: detail.sessionId,
+    fromUserId: detail.fromUserId,
+    fromNickname: detail.fromNickname || '同学',
+    fromAvatarUrl: detail.fromAvatarUrl ?? null,
+    msgType: detail.msgType,
+    content: detail.content,
+    recalled: false,
+    createdAt: detail.createdAt,
+  };
+  messages.value = sortAsc([...messages.value, incoming]);
+  markReadSilently();
+  scrollToBottom();
+}
+
 watch(sessionId, () => {
   loadedOlder.value = false;
   messages.value = [];
@@ -275,6 +296,7 @@ watch(sessionId, () => {
 
 onMounted(() => {
   void loadLatest();
+  window.addEventListener('campus:chat-message', onSocketChatMessage);
   timer = window.setInterval(() => {
     if (!loadedOlder.value && !sending.value && !loading.value) void loadLatest(true);
   }, 10000);
@@ -282,6 +304,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (timer) window.clearInterval(timer);
+  window.removeEventListener('campus:chat-message', onSocketChatMessage);
 });
 </script>
 

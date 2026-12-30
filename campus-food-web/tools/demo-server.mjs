@@ -8,7 +8,7 @@
  * 真实联调请启动 Java 网关，不要用本文件代替后端。
  */
 import http from 'node:http';
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1131,6 +1131,15 @@ const sessions = [
   },
 ];
 
+/* 私聊未读数：key 为 sessionId:userId，进入会话已读后删除 */
+const sessionUnread = new Map();
+const unreadKey = (sessionId, userId) => `${sessionId}:${userId}`;
+const getSessionUnread = (sessionId, userId) => sessionUnread.get(unreadKey(sessionId, userId)) ?? 0;
+const setSessionUnread = (sessionId, userId, count) => {
+  if (count > 0) sessionUnread.set(unreadKey(sessionId, userId), count);
+  else sessionUnread.delete(unreadKey(sessionId, userId));
+};
+
 const activities = [
   {
     activityId: 5,
@@ -1785,6 +1794,13 @@ async function handleApi(req, res, url) {
       isRead: 0,
       createdAt: now(),
     });
+    notifyUser(toUserId, {
+      type: 'FRIEND_REQUEST',
+      requestId: request.id,
+      fromUserId: user.id,
+      fromNickname: user.nickname,
+      message: request.message,
+    });
     return ok(res, { ...request, fromNickname: user.nickname });
   }
 
@@ -1821,6 +1837,18 @@ async function handleApi(req, res, url) {
       refId: request.id,
       isRead: 0,
       createdAt: now(),
+    });
+    notifyUser(request.fromUserId, {
+      type: 'FRIEND_REQUEST_RESULT',
+      requestId: request.id,
+      fromUserId: user.id,
+      fromNickname: user.nickname,
+      accepted: status === 1,
+      title: status === 1 ? '好友申请已通过' : '好友申请被拒绝',
+      content:
+        status === 1
+          ? `「${user.nickname}」已同意你的好友申请，快去打个招呼吧。`
+          : `「${user.nickname}」拒绝了你的好友申请。`,
     });
     const from = findUser(request.fromUserId);
     return ok(res, { ...request, fromNickname: from?.nickname ?? null });
@@ -1915,7 +1943,7 @@ async function handleApi(req, res, url) {
           peerUserId: peer?.id ?? null,
           peerNickname: peer?.nickname ?? null,
           peerAvatarUrl: peer?.avatarUrl ?? null,
-          unreadCount: 0,
+          unreadCount: getSessionUnread(entry.sessionId, user.id),
           lastMsgPreview: last ? (last.msgType === 'IMAGE' ? '[图片]' : last.content) : null,
           lastMsgAt: last?.createdAt ?? null,
           createdAt: entry.messages[0]?.createdAt ?? now(),
@@ -1927,17 +1955,30 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/social/unread-count' && method === 'GET') {
     if (!requireUser()) return;
-    return ok(res, 0);
+    let total = 0;
+    for (const entry of sessions) {
+      if (entry.members.includes(user.id)) total += getSessionUnread(entry.sessionId, user.id);
+    }
+    return ok(res, total);
   }
 
   if (pathname === '/social/unread-by-peer' && method === 'GET') {
     if (!requireUser()) return;
-    return ok(res, []);
+    const list = sessions
+      .filter((entry) => entry.members.includes(user.id))
+      .map((entry) => ({
+        sessionId: entry.sessionId,
+        peerUserId: entry.members.find((memberId) => memberId !== user.id) ?? null,
+        unreadCount: getSessionUnread(entry.sessionId, user.id),
+      }))
+      .filter((row) => row.unreadCount > 0 && row.peerUserId != null);
+    return ok(res, list);
   }
 
   const sessionRead = /^\/social\/sessions\/(\d+)\/read$/.exec(pathname);
   if (sessionRead && method === 'POST') {
     if (!requireUser()) return;
+    setSessionUnread(Number(sessionRead[1]), user.id, 0);
     return ok(res, undefined);
   }
 
@@ -1975,6 +2016,29 @@ async function handleApi(req, res, url) {
       createdAt: now(),
     };
     session.messages.push(message);
+    if (session.sessionType === 1) {
+      for (const memberId of session.members) {
+        if (memberId !== user.id) {
+          setSessionUnread(sessionId, memberId, getSessionUnread(sessionId, memberId) + 1);
+        }
+      }
+    }
+    for (const memberId of session.members) {
+      if (memberId === user.id) continue;
+      notifyUser(memberId, {
+        type: 'CHAT_MESSAGE',
+        sessionId,
+        sessionType: session.sessionType,
+        msgId: message.msgId,
+        clientMsgId: message.clientMsgId,
+        fromUserId: user.id,
+        fromNickname: user.nickname,
+        fromAvatarUrl: user.avatarUrl ?? null,
+        msgType: message.msgType,
+        content: message.content,
+        createdAt: message.createdAt,
+      });
+    }
     return ok(res, message);
   }
 
@@ -2784,6 +2848,175 @@ location.replace(${JSON.stringify(safeNext)});
   }
 
   fail(res, 404, 'Not Found');
+});
+
+/* ------------------------------ WebSocket 实时通知 ------------------------------ */
+
+const wsClients = new Map();
+
+function wsSendText(socket, text) {
+  const payload = Buffer.from(text, 'utf8');
+  let header;
+  if (payload.length < 126) {
+    header = Buffer.from([0x81, payload.length]);
+  } else if (payload.length < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = 0x81;
+    header[1] = 126;
+    header.writeUInt16BE(payload.length, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = 0x81;
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(payload.length), 2);
+  }
+  try {
+    socket.write(Buffer.concat([header, payload]));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 向某个用户的全部 WebSocket 连接推送 JSON 事件 */
+function notifyUser(userId, payload) {
+  const clients = wsClients.get(Number(userId));
+  if (!clients || clients.size === 0) return;
+  const text = JSON.stringify(payload);
+  for (const socket of [...clients]) {
+    if (socket.destroyed) {
+      clients.delete(socket);
+      continue;
+    }
+    if (!wsSendText(socket, text)) {
+      clients.delete(socket);
+      try {
+        socket.destroy();
+      } catch {
+        // 连接已断开时忽略
+      }
+    }
+  }
+  if (clients.size === 0) wsClients.delete(Number(userId));
+}
+
+server.on('upgrade', (req, socket) => {
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  if (url.pathname !== '/api/ws/notifications') {
+    socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  const token = url.searchParams.get('token') || '';
+  const match = /^demo-token-(\d+)$/.exec(token);
+  const user = match ? findUser(Number(match[1])) : null;
+  if (!user) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  const key = req.headers['sec-websocket-key'];
+  if (!key) {
+    socket.destroy();
+    return;
+  }
+  const accept = createHash('sha1')
+    .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+    .digest('base64');
+  socket.write(
+    [
+      'HTTP/1.1 101 Switching Protocols',
+      'Upgrade: websocket',
+      'Connection: Upgrade',
+      `Sec-WebSocket-Accept: ${accept}`,
+      '',
+      '',
+    ].join('\r\n'),
+  );
+  socket.setNoDelay(true);
+
+  const clients = wsClients.get(user.id) ?? new Set();
+  clients.add(socket);
+  wsClients.set(user.id, clients);
+
+  let buffer = Buffer.alloc(0);
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    const set = wsClients.get(user.id);
+    if (set) {
+      set.delete(socket);
+      if (set.size === 0) wsClients.delete(user.id);
+    }
+  };
+  socket.on('close', cleanup);
+  socket.on('error', cleanup);
+  socket.on('data', (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    while (buffer.length >= 2) {
+      const b1 = buffer[1];
+      const opcode = buffer[0] & 0x0f;
+      const masked = (b1 & 0x80) !== 0;
+      let length = b1 & 0x7f;
+      let offset = 2;
+      if (length === 126) {
+        if (buffer.length < 4) return;
+        length = buffer.readUInt16BE(2);
+        offset = 4;
+      } else if (length === 127) {
+        if (buffer.length < 10) return;
+        const big = buffer.readBigUInt64BE(2);
+        if (big > 1048576n) {
+          socket.destroy();
+          return;
+        }
+        length = Number(big);
+        offset = 10;
+      }
+      let mask;
+      if (masked) {
+        if (buffer.length < offset + 4) return;
+        mask = buffer.subarray(offset, offset + 4);
+        offset += 4;
+      }
+      if (buffer.length < offset + length) return;
+      let payload = buffer.subarray(offset, offset + length);
+      if (masked) {
+        payload = Buffer.from(payload);
+        for (let i = 0; i < payload.length; i += 1) payload[i] ^= mask[i % 4];
+      }
+      buffer = buffer.subarray(offset + length);
+      if (opcode === 0x8) {
+        try {
+          socket.write(Buffer.from([0x88, 0x00]));
+        } catch {
+          // 连接已断开时忽略
+        }
+        socket.end();
+        cleanup();
+        return;
+      }
+      if (opcode === 0x9) {
+        const pong = Buffer.concat([Buffer.from([0x8a, payload.length]), payload]);
+        try {
+          socket.write(pong);
+        } catch {
+          // 连接已断开时忽略
+        }
+        continue;
+      }
+      if (opcode !== 0x1) continue;
+      try {
+        const data = JSON.parse(payload.toString('utf8'));
+        if (data && data.type === 'PING') {
+          wsSendText(socket, JSON.stringify({ type: 'PONG' }));
+        }
+      } catch {
+        // 忽略无法解析的客户端消息
+      }
+    }
+  });
 });
 
 server.listen(PORT, '127.0.0.1', () => {

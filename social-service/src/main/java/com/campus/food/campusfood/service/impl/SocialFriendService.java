@@ -2,7 +2,9 @@ package com.campus.food.campusfood.service.impl;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,6 +25,7 @@ import com.campus.food.campusfood.mapper.UserBlacklistMapper;
 import com.campus.food.campusfood.service.FriendshipService;
 import com.campus.food.campusfood.vo.FriendRequestVo;
 import com.campus.food.campusfood.vo.FriendVo;
+import com.campus.food.campusfood.ws.NotificationWebSocketHandler;
 
 /**
  * 好友关系域服务：好友申请与处理、好友列表、删除好友及申请收件箱。
@@ -56,6 +59,7 @@ public class SocialFriendService {
     private final FriendshipService friendshipService;
     private final ChatSessionMemberMapper chatSessionMemberMapper;
     private final SocialSupport support;
+    private final NotificationWebSocketHandler notificationWebSocketHandler;
 
     /**
      * 构造注入好友域所需 Mapper、Redis 与服务。
@@ -67,6 +71,7 @@ public class SocialFriendService {
      * @param friendshipService       好友关系服务，删除好友时复用其双向删除与 Redis 清理
      * @param chatSessionMemberMapper 会话成员表，删除好友后清理双方未读
      * @param support                 社交共享支撑
+     * @param notificationWebSocketHandler 好友申请的实时推送
      */
     public SocialFriendService(FriendRequestMapper friendRequestMapper,
             FriendshipMapper friendshipMapper,
@@ -74,7 +79,8 @@ public class SocialFriendService {
             StringRedisTemplate stringRedisTemplate,
             FriendshipService friendshipService,
             ChatSessionMemberMapper chatSessionMemberMapper,
-            SocialSupport support) {
+            SocialSupport support,
+            NotificationWebSocketHandler notificationWebSocketHandler) {
         this.friendRequestMapper = friendRequestMapper;
         this.friendshipMapper = friendshipMapper;
         this.userBlacklistMapper = userBlacklistMapper;
@@ -82,6 +88,7 @@ public class SocialFriendService {
         this.friendshipService = friendshipService;
         this.chatSessionMemberMapper = chatSessionMemberMapper;
         this.support = support;
+        this.notificationWebSocketHandler = notificationWebSocketHandler;
     }
 
     /**
@@ -225,6 +232,14 @@ public class SocialFriendService {
                 request.getToUserId(), "FRIEND", "新的好友申请",
                 "「" + nickname + "」请求添加你为好友" + message + "，请到「好友与聊天 → 好友申请」处理。",
                 "FRIEND_REQUEST", request.getId()));
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "FRIEND_REQUEST");
+        payload.put("requestId", request.getId());
+        payload.put("fromUserId", fromUserId);
+        payload.put("fromNickname", nickname);
+        payload.put("message", request.getMessage());
+        notificationWebSocketHandler.sendToUser(request.getToUserId(), payload);
     }
 
     /**
@@ -251,6 +266,16 @@ public class SocialFriendService {
         support.notifyInbox(new InboxCreateDTO(
                 request.getFromUserId(), "FRIEND", title, content,
                 "FRIEND_REQUEST", request.getId()));
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "FRIEND_REQUEST_RESULT");
+        payload.put("requestId", request.getId());
+        payload.put("fromUserId", handlerId);
+        payload.put("fromNickname", nickname);
+        payload.put("accepted", accepted);
+        payload.put("title", title);
+        payload.put("content", content);
+        notificationWebSocketHandler.sendToUser(request.getFromUserId(), payload);
     }
 
     /**

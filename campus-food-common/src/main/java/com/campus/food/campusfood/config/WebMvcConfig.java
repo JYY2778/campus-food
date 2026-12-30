@@ -48,6 +48,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/merchant/ping",
                         "/order/ping",
                         "/internal/**",
+                        "/ws/**",
                         "/uploads/**",
                         "/error"
                 );
