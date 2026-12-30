@@ -49,12 +49,23 @@ const canJoin = computed(
 const canQuit = computed(
   () =>
     Boolean(meal.value && !meal.value.isCreator && meal.value.joined) &&
-    [0, 1].includes(meal.value?.status ?? -1),
+    [0, 1, 5].includes(meal.value?.status ?? -1),
 );
 const canCancel = computed(
-  () => Boolean(meal.value?.isCreator) && [0, 1].includes(meal.value?.status ?? -1),
+  () => Boolean(meal.value?.isCreator) && [0, 1, 5].includes(meal.value?.status ?? -1),
 );
 const cancelled = computed(() => meal.value?.status === 4);
+const closed = computed(() => meal.value?.status === 5);
+const canManageMembers = computed(
+  () => Boolean(meal.value?.isCreator) && [0, 1, 2, 5].includes(meal.value?.status ?? -1),
+);
+const progressHint = computed(() => {
+  const value = meal.value;
+  if (!value) return '';
+  if (closed.value) return '报名已截止';
+  if (value.maxMembers - value.currentMembers <= 0) return '已满员';
+  return `还差 ${value.maxMembers - value.currentMembers} 人`;
+});
 const canReadFeedback = computed(
   () => Boolean(auth.user && meal.value?.joined) && [2, 3].includes(meal.value?.status ?? -1),
 );
@@ -327,7 +338,7 @@ async function sendFeedback() {
             <div class="meal-detail__progress">
               <div class="meal-detail__progress-head">
                 <span>已报名 {{ meal.currentMembers }} 人</span>
-                <strong>{{ meal.maxMembers - meal.currentMembers > 0 ? `还差 ${meal.maxMembers - meal.currentMembers} 人` : '已满员' }}</strong>
+                <strong>{{ progressHint }}</strong>
               </div>
               <div class="progress">
                 <span class="progress__bar" :style="{ width: `${percent}%` }" />
@@ -354,10 +365,22 @@ async function sendFeedback() {
               title="人数已满，等有人退出再试试"
               style="margin-top: 16px"
             />
+            <el-alert
+              v-else-if="closed"
+              type="warning"
+              :closable="false"
+              show-icon
+              :title="meal.joined ? '报名已截止，请准时赴约' : '报名已截止，不再接受新报名'"
+              style="margin-top: 16px"
+            >
+              <p v-if="meal.isCreator">你仍可以调整成员名单或取消活动。</p>
+              <p v-else-if="meal.joined">如需退出，仍可在开饭前退出拼单。</p>
+              <p v-else>报名截止时间已过，可以查看活动详情或关注其他拼单。</p>
+            </el-alert>
 
             <div class="meal-detail__actions">
               <el-button
-                v-if="!auth.user"
+                v-if="!auth.user && meal.status === 0"
                 type="primary"
                 size="large"
                 @click="goLogin"
@@ -419,7 +442,7 @@ async function sendFeedback() {
                   </span>
                 </div>
                 <el-button
-                  v-if="!cancelled && meal.isCreator && member.userId !== auth.user?.id && member.status === 1"
+                  v-if="canManageMembers && member.userId !== auth.user?.id && member.status === 1"
                   text
                   type="danger"
                   size="small"

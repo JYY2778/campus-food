@@ -75,10 +75,18 @@
 
     <update id="expireDue">
         UPDATE meal_activity
-        SET status = 3
-        WHERE status IN (0, 1, 2)
-          AND meet_time IS NOT NULL
-          AND meet_time &lt;= #{now}
+        SET status = CASE
+                WHEN meet_time IS NOT NULL AND meet_time &lt;= #{now} THEN 3
+                WHEN status IN (0, 1) AND signup_deadline IS NOT NULL
+                     AND signup_deadline &lt;= #{now} THEN 5
+                ELSE status
+            END
+        WHERE status IN (0, 1, 2, 5)
+          AND (
+                (meet_time IS NOT NULL AND meet_time &lt;= #{now})
+                OR (status IN (0, 1) AND signup_deadline IS NOT NULL
+                    AND signup_deadline &lt;= #{now})
+          )
     </update>
 
     <update id="cancel">

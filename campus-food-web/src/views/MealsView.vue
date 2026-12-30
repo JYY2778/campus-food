@@ -31,6 +31,7 @@ const statusOptions = [
   { value: 'all', label: '全部状态' },
   { value: '0', label: '报名中' },
   { value: '1', label: '已满员' },
+  { value: '5', label: '已截止' },
   { value: '2', label: '进行中' },
   { value: '3', label: '已结束' },
   { value: '4', label: '已取消' },

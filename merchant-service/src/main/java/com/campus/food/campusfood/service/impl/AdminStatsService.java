@@ -127,6 +127,7 @@ public class AdminStatsService {
         return vo;
     }
 
+    // 修改的任然是budate里面的数据
     private void mergeNewUsers(Map<String, AdminStatsTrendVO> byDate,
             List<AdminStatsTrendVO> rows) {
         if (rows == null) {

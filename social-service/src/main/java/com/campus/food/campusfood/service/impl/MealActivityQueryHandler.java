@@ -54,12 +54,14 @@ public class MealActivityQueryHandler {
 
     /**
      * 拼单列表。未登录也可翻；{@code mine}/{@code joined} 为 true 时必须已登录。
-     * 先 expireDue 批量刷新到期活动，再计数/分页查询；随后逐条懒更新并填 joined/isCreator。
+     * 先 expireDue 批量刷新到期/截止活动，再计数/分页查询；随后逐条懒更新并填 joined/isCreator。
+     *
+     * <p>status 支持 0 报名中 / 1 已满 / 2 进行中 / 3 已结束 / 4 已取消 / 5 已截止。
      */
     public PageVO<MealActivityVO> list(Integer status, String foodType, Boolean mine, Boolean joined,
                                        Integer page, Integer size) {
         if (status != null && (status < MealActivityConstants.STATUS_SIGNUP
-                || status > MealActivityConstants.STATUS_CANCELLED)) {
+                || status > MealActivityConstants.STATUS_CLOSED)) {
             throw new BizException("status 取值不合法");
         }
         Long curId = UserContext.getUserId();
@@ -76,7 +78,7 @@ public class MealActivityQueryHandler {
                 : Math.min(size, MealActivityConstants.MAX_PAGE_SIZE);
         String type = support.blankToNull(foodType);
 
-        // 先批量刷新已到点的活动，避免按旧状态筛选出的行随后在响应里变成已结束。
+        // 先批量刷新已截止/已到点的活动，避免按旧状态筛选出的行随后在响应里变成已截止或已结束。
         mealActivityMapper.expireDue(LocalDateTime.now());
         int total = mealActivityMapper.countByFilter(status, type, creatorId, joinedUserId);
         List<MealActivity> rows = mealActivityMapper.selectByFilter(

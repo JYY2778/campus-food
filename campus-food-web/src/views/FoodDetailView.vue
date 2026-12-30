@@ -158,6 +158,10 @@ async function addToCart() {
     ElMessage.warning('今日已售罄');
     return;
   }
+  if (deliveryType.value === 2 && !address.value.trim()) {
+    ElMessage.warning('配送到寝需要填写楼栋和房间号');
+    return;
+  }
   try {
     const total = await cart.add(food.value.id, quantity.value);
     ElMessage.success(`已加入购物车，共 ${total} 份`);

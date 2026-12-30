@@ -74,7 +74,13 @@ public interface MealActivityMapper {
     int updateStatus(@Param("id") Long id, @Param("status") Integer status);
 
     /**
-     * 到点批量结束：报名中/已满/进行中且 meet_time 已到的活动统一置为已结束。
+     * 批量刷新到期状态：
+     * <ul>
+     *   <li>报名中/已满且报名截止时间已到、开饭时间未到的，置为已截止；</li>
+     *   <li>报名中/已满/进行中/已截止且开饭时间已到的，置为已结束。</li>
+     * </ul>
+     *
+     * <p>开饭时间与报名截止时间同时到点时，已结束优先于已截止。
      *
      * @param now 当前时间
      * @return 影响行数
