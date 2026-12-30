@@ -10,6 +10,13 @@ import { formatMonthDayTime } from '@/lib/format';
 import type { ChatMessageVO } from '@/types';
 import ImageUpload from '@/components/ImageUpload.vue';
 
+type UiChatMessage = ChatMessageVO & {
+  /** 已显示在界面上、但服务端还没返回确认的乐观消息 */
+  pending?: boolean;
+  /** 本地刚发出的消息：轮询结果暂时还没带上它时保留，避免被旧结果覆盖 */
+  local?: boolean;
+};
+
 const route = useRoute();
 const router = useRouter();
 const auth = useAuthStore();
@@ -33,7 +40,7 @@ const chatTitle = computed(() => {
 const emojiOpen = ref(false);
 const emojis = ['😀', '😄', '😂', '😍', '🤤', '😋', '👍', '🎉', '🍜', '🍔', '🍕', '❤️', '👀', '🙏', '😭', '🤝'];
 
-const messages = ref<ChatMessageVO[]>([]);
+const messages = ref<UiChatMessage[]>([]);
 const loading = ref(true);
 const sending = ref(false);
 const loadingMore = ref(false);
@@ -43,11 +50,39 @@ const draft = ref('');
 const scrollRef = ref<HTMLElement>();
 const brokenAvatars = ref<Record<string, boolean>>({});
 let timer: number | undefined;
+let latestRequest = 0;
 
-function sortAsc(list: ChatMessageVO[]): ChatMessageVO[] {
+function sortAsc<T extends { createdAt: string }>(list: T[]): T[] {
   return [...list].sort(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
+}
+
+/**
+ * 把服务端返回的最新一页和当前界面合并。
+ *
+ * <p>静默轮询可能在发送请求之前就已经发起，等它返回时页面里已经有刚发出的消息；
+ * 直接用它替换列表会让刚发的消息"消失"，只能再刷新或等下一轮轮询。
+ * 因此本轮本地发送、服务端列表里还没有的消息要保留下来。
+ */
+function mergeLatest(server: ChatMessageVO[], current: UiChatMessage[]): UiChatMessage[] {
+  const serverIds = new Set(server.map((message) => message.msgId));
+  const serverClientIds = new Set(
+    server.map((message) => message.clientMsgId).filter((id): id is string => Boolean(id)),
+  );
+  const keepLocal = current.filter(
+    (message) =>
+      (message.local || message.pending) &&
+      !serverIds.has(message.msgId) &&
+      !(message.clientMsgId && serverClientIds.has(message.clientMsgId)),
+  );
+  return sortAsc([...server, ...keepLocal]);
+}
+
+/** 加载更早的消息时按 msgId 去重，避免和已加载的内容重复 */
+function mergeOlder(older: ChatMessageVO[], current: UiChatMessage[]): UiChatMessage[] {
+  const seen = new Set(current.map((message) => message.msgId));
+  return sortAsc([...older.filter((message) => !seen.has(message.msgId)), ...current]);
 }
 
 function scrollToBottom() {
@@ -81,8 +116,8 @@ function initialOf(message: ChatMessageVO) {
 
 const RECALL_WINDOW_MS = 2 * 60 * 1000;
 
-function canRecall(message: ChatMessageVO) {
-  if (!isMine(message) || message.recalled) return false;
+function canRecall(message: UiChatMessage) {
+  if (!isMine(message) || message.recalled || message.pending) return false;
   return Date.now() - new Date(message.createdAt).getTime() < RECALL_WINDOW_MS;
 }
 
@@ -101,28 +136,34 @@ async function recall(message: ChatMessageVO) {
 
 async function loadLatest(silent = false) {
   if (!silent) loading.value = true;
+  const requestId = ++latestRequest;
+  const requestedSession = sessionId.value;
   try {
-    const data = await getMessages(sessionId.value, { size: 30 });
-    messages.value = sortAsc(data.list ?? []);
+    const data = await getMessages(requestedSession, { size: 30 });
+    // 会话已切换或被更新的请求取代时，丢弃这次结果
+    if (requestId !== latestRequest || requestedSession !== sessionId.value) return;
+    messages.value = mergeLatest(data.list ?? [], messages.value);
     hasMore.value = Boolean(data.hasMore);
     markReadSilently();
     if (!silent) scrollToBottom();
   } catch (err) {
-    if (!silent) ElMessage.error(errText(err));
+    if (!silent && requestId === latestRequest) ElMessage.error(errText(err));
   } finally {
-    if (!silent) loading.value = false;
+    if (!silent && requestId === latestRequest) loading.value = false;
   }
 }
 
 async function loadMore() {
   if (!messages.value.length || loadingMore.value) return;
   loadingMore.value = true;
+  const requestedSession = sessionId.value;
   try {
-    const data = await getMessages(sessionId.value, {
+    const data = await getMessages(requestedSession, {
       beforeMsgId: messages.value[0].msgId,
       size: 30,
     });
-    messages.value = sortAsc([...(data.list ?? []), ...messages.value]);
+    if (requestedSession !== sessionId.value) return;
+    messages.value = mergeOlder(data.list ?? [], messages.value);
     hasMore.value = Boolean(data.hasMore);
     loadedOlder.value = true;
   } catch (err) {
@@ -137,44 +178,77 @@ function clientMsgId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-async function send() {
-  const content = draft.value.trim();
+/**
+ * 发送消息：先把消息以 pending 状态放进列表，立即显示；接口成功后再用服务端返回的
+ * 消息替换。失败时移除这条临时消息并把文字还给输入框，避免用户误以为已发送成功。
+ */
+async function submitMessage(msgType: 'TEXT' | 'IMAGE', content: string) {
   if (!content || sending.value) return;
+  const targetSession = sessionId.value;
+  const clientId = clientMsgId();
+  const optimistic: UiChatMessage = {
+    msgId: `local-${clientId}`,
+    clientMsgId: clientId,
+    sessionId: targetSession,
+    fromUserId: auth.user?.id ?? 0,
+    fromNickname: '我',
+    fromAvatarUrl: null,
+    msgType,
+    content,
+    recalled: false,
+    createdAt: new Date().toISOString(),
+    pending: true,
+    local: true,
+  };
   sending.value = true;
+  messages.value = sortAsc([...messages.value, optimistic]);
+  scrollToBottom();
   try {
-    const message = await sendMessage(sessionId.value, {
-      msgType: 'TEXT',
+    const message = await sendMessage(targetSession, {
+      msgType,
       content,
-      clientMsgId: clientMsgId(),
+      clientMsgId: clientId,
     });
-    messages.value = [...messages.value, message];
-    draft.value = '';
+    // 发送期间切换了会话，不能再把这条消息塞进新会话
+    if (targetSession !== sessionId.value) return;
+    const index = messages.value.findIndex((row) => row.clientMsgId === clientId);
+    const confirmed: UiChatMessage = {
+      ...optimistic,
+      ...message,
+      clientMsgId: message.clientMsgId ?? clientId,
+      pending: false,
+      local: true,
+    };
+    if (index >= 0) {
+      const next = [...messages.value];
+      next.splice(index, 1, confirmed);
+      messages.value = sortAsc(next);
+    } else if (!messages.value.some((row) => row.msgId === confirmed.msgId)) {
+      messages.value = sortAsc([...messages.value, confirmed]);
+    }
     markReadSilently();
     scrollToBottom();
   } catch (err) {
+    if (targetSession !== sessionId.value) return;
+    messages.value = messages.value.filter((row) => row.clientMsgId !== clientId);
+    if (msgType === 'TEXT' && !draft.value) draft.value = content;
     ElMessage.error(errText(err));
   } finally {
     sending.value = false;
   }
 }
 
+async function send() {
+  const content = draft.value.trim();
+  if (!content || sending.value) return;
+  // 先清空输入框，避免等待接口期间重复发送同一条消息
+  draft.value = '';
+  await submitMessage('TEXT', content);
+}
+
 async function sendImage(url: string) {
   if (!url || sending.value) return;
-  sending.value = true;
-  try {
-    const message = await sendMessage(sessionId.value, {
-      msgType: 'IMAGE',
-      content: url,
-      clientMsgId: clientMsgId(),
-    });
-    messages.value = [...messages.value, message];
-    markReadSilently();
-    scrollToBottom();
-  } catch (err) {
-    ElMessage.error(errText(err));
-  } finally {
-    sending.value = false;
-  }
+  await submitMessage('IMAGE', url);
 }
 
 function appendEmoji(emoji: string) {
@@ -202,7 +276,7 @@ watch(sessionId, () => {
 onMounted(() => {
   void loadLatest();
   timer = window.setInterval(() => {
-    if (!loadedOlder.value && !sending.value) void loadLatest(true);
+    if (!loadedOlder.value && !sending.value && !loading.value) void loadLatest(true);
   }, 10000);
 });
 
@@ -244,7 +318,7 @@ onBeforeUnmount(() => {
           v-for="message in messages"
           :key="message.msgId"
           class="bubble-row"
-          :class="{ 'is-mine': isMine(message) }"
+          :class="{ 'is-mine': isMine(message), 'is-pending': message.pending }"
         >
           <img
             v-if="avatarOf(message) && !brokenAvatars[message.msgId]"
@@ -257,6 +331,7 @@ onBeforeUnmount(() => {
           <div class="bubble-group">
             <span class="bubble-meta">
               {{ message.fromNickname }} · {{ formatMonthDayTime(message.createdAt) }}
+              <span v-if="message.pending" class="bubble-status">发送中…</span>
             </span>
             <div v-if="message.recalled" class="bubble bubble--recalled">
               {{ isMine(message) ? '你' : message.fromNickname }} 撤回了一条消息
@@ -311,6 +386,15 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.bubble-row.is-pending .bubble {
+  opacity: 0.72;
+}
+
+.bubble-status {
+  margin-left: 4px;
+  color: var(--ink-3);
+}
+
 .chat-composer__actions {
   display: flex;
   flex-direction: column;
