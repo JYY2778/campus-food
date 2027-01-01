@@ -52,7 +52,7 @@ public class MealActivity {
     private LocalDateTime signupDeadline;
 
     /**
-     * 0 报名中 / 1 已满 / 2 进行中 / 3 已结束 / 4 已取消。
+     * 0 报名中 / 1 已满 / 2 进行中 / 3 已结束 / 4 已取消 / 5 已截止。
      */
     private Integer status;
 

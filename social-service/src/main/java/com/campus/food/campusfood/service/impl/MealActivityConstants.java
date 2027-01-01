@@ -22,6 +22,8 @@ public final class MealActivityConstants {
     public static final int STATUS_ENDED = 3;
     /** 4 已取消 */
     public static final int STATUS_CANCELLED = 4;
+    /** 5 已截止：报名截止时间已到，但还没到开饭时间 */
+    public static final int STATUS_CLOSED = 5;
 
     /** 成员：已报名 */
     public static final int MEMBER_JOINED = 1;

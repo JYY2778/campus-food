@@ -94,7 +94,10 @@ public class MealActivityCommandHandler {
         row.setCurrentMembers(1);
         row.setDescription(description);
         row.setSignupDeadline(deadline);
-        row.setStatus(MealActivityConstants.STATUS_SIGNUP);
+        // 允许填写已过去的报名截止时间：此时活动一发布就是「已截止」，不再接受新报名。
+        row.setStatus(deadline != null && !LocalDateTime.now().isBefore(deadline)
+                ? MealActivityConstants.STATUS_CLOSED
+                : MealActivityConstants.STATUS_SIGNUP);
         mealActivityMapper.insert(row);
 
         MealActivityMember creator = new MealActivityMember();
@@ -116,6 +119,8 @@ public class MealActivityCommandHandler {
     /**
      * 先校验报名中/未满/未截止，再 {@code tryIncrementMembers} 占名额。
      * 曾退出或被移除的人改回 {@code status=1}，不插新行（唯一键是活动+用户）。
+     *
+     * <p>报名截止后状态为已截止，不再接受新报名。
      */
     public MealJoinResultVO join(Long activityId) {
         Long curId = support.requireStudentUser("只有学生可以报名参加");
@@ -126,6 +131,9 @@ public class MealActivityCommandHandler {
         }
         if (row.getStatus() != null && row.getStatus() == MealActivityConstants.STATUS_CANCELLED) {
             throw new BizException("活动不存在或已取消");
+        }
+        if (row.getStatus() != null && row.getStatus() == MealActivityConstants.STATUS_CLOSED) {
+            throw new BizException("报名已截止");
         }
         if (row.getStatus() != null && row.getStatus() >= MealActivityConstants.STATUS_ONGOING) {
             throw new BizException("活动已开始，无法报名");
@@ -172,13 +180,17 @@ public class MealActivityCommandHandler {
     }
 
     /**
-     * 发起人不能退出。活动已开始（status≥2）不能退。成员改 {@code status=2}，人数 -1。
+     * 发起人不能退出。已取消/已开始/已结束不能退；已截止只锁定新报名，原成员仍可退出。
+     * 成员改 {@code status=2}，人数 -1。
      */
     public MealJoinResultVO quit(Long activityId) {
         Long curId = support.requireStudentUser("只有学生可以退出拼单");
         MealActivity row = support.loadVisible(activityId);
         support.refreshIfDue(row);
-        if (row.getStatus() != null && row.getStatus() >= MealActivityConstants.STATUS_ONGOING) {
+        if (row.getStatus() != null
+                && row.getStatus() != MealActivityConstants.STATUS_SIGNUP
+                && row.getStatus() != MealActivityConstants.STATUS_FULL
+                && row.getStatus() != MealActivityConstants.STATUS_CLOSED) {
             throw new BizException("活动已开始，无法退出");
         }
         MealActivityMember member = mealActivityMemberMapper.selectByActivityAndUser(row.getId(), curId);
@@ -202,7 +214,8 @@ public class MealActivityCommandHandler {
     }
 
     /**
-     * 已结束/已取消不能改名单。被移出的人 {@code status=3}，人数 -1。
+     * 已结束/已取消不能改名单；已截止仍可由发起人调整名单。
+     * 被移出的人 {@code status=3}，人数 -1。
      */
     public MealRemoveResultVO removeMember(Long activityId, Long userId) {
         Long curId = support.requireCurUserId();
@@ -214,7 +227,7 @@ public class MealActivityCommandHandler {
         if (row.getStatus() != null && row.getStatus() == MealActivityConstants.STATUS_CANCELLED) {
             throw new BizException("活动已取消，无法调整名单");
         }
-        if (row.getStatus() != null && row.getStatus() >= MealActivityConstants.STATUS_ENDED) {
+        if (row.getStatus() != null && row.getStatus() == MealActivityConstants.STATUS_ENDED) {
             throw new BizException("活动已结束，无法调整名单");
         }
         if (userId == null) {
@@ -248,7 +261,7 @@ public class MealActivityCommandHandler {
     }
 
     /**
-     * 原因只校验长度，表没有 reason 列。取消后 status=4。
+     * 原因只校验长度。取消后 status=4；已截止但未结束的活动仍可取消。
      */
     public MealCancelResultVO cancel(Long activityId, CancelMealActivityDTO dto) {
         Long curId = support.requireCurUserId();
@@ -260,7 +273,7 @@ public class MealActivityCommandHandler {
         if (row.getStatus() != null && row.getStatus() == MealActivityConstants.STATUS_CANCELLED) {
             throw new BizException("活动已取消，无需重复取消");
         }
-        if (row.getStatus() != null && row.getStatus() >= MealActivityConstants.STATUS_ENDED) {
+        if (row.getStatus() != null && row.getStatus() == MealActivityConstants.STATUS_ENDED) {
             throw new BizException("活动已结束，无需取消");
         }
         String reason = null;

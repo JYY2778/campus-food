@@ -68,7 +68,7 @@ public final class UserBasedCollaborativeFilter {
                 if (rating == null) {
                     continue;
                 }
-                // 相似度加权：Σ(相似度 × 评分) / Σ相似度。
+                // 相似度加权：Σ(相似度 × 用户对菜品的评分) / Σ相似度。
                 weighted += neighbor.similarity * rating;
                 simSum += neighbor.similarity;
             }

@@ -449,7 +449,7 @@ CREATE TABLE meal_activity (
   current_members INT NOT NULL DEFAULT 1 COMMENT '当前人数(含发起人)',
   description     VARCHAR(1000) DEFAULT NULL COMMENT '说明',
   signup_deadline DATETIME DEFAULT NULL COMMENT '报名截止',
-  status          TINYINT NOT NULL DEFAULT 0 COMMENT '0报名中1已满2进行中3结束4取消',
+  status          TINYINT NOT NULL DEFAULT 0 COMMENT '0报名中1已满2进行中3已结束4已取消5已截止',
   cancel_reason   VARCHAR(255) DEFAULT NULL COMMENT '取消原因（发起人填写）',
   cancelled_at    DATETIME DEFAULT NULL COMMENT '取消时间',
   created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发布时间',
@@ -805,65 +805,8 @@ SET NAMES utf8mb4;
 
 START TRANSACTION;
 
--- -----------------------------------------------------------------------------
--- 0. 清空业务表（子表 -> 主表；sys_role 不动）
--- -----------------------------------------------------------------------------
-
-DELETE FROM review_reply;
-DELETE FROM review_like;
-DELETE FROM review_image;
-DELETE FROM food_review;
-
-DELETE FROM food_image;
-DELETE FROM food_item;
-DELETE FROM food_category;
-
-DELETE FROM merchant_qualification;
-DELETE FROM merchant;
-
-DELETE FROM user_reminder;
-DELETE FROM user_follow_merchant;
-DELETE FROM user_favorite;
-
-DELETE FROM chat_message_index;
-DELETE FROM chat_session_member;
-DELETE FROM chat_group_member;
-DELETE FROM chat_group;
-DELETE FROM chat_session;
-DELETE FROM user_blacklist;
-DELETE FROM friendship;
-DELETE FROM friend_request;
-
-DELETE FROM meal_activity_feedback;
-DELETE FROM meal_activity_member;
-DELETE FROM meal_activity;
-
-DELETE FROM payment_record;
-DELETE FROM order_item;
-DELETE FROM food_order;
-
-DELETE FROM campaign_food;
-DELETE FROM campaign_stat;
-DELETE FROM marketing_campaign;
-
-DELETE FROM platform_notice;
-DELETE FROM recommend_slot;
-DELETE FROM user_punishment;
-DELETE FROM content_audit;
-
-DELETE FROM stat_merchant_daily;
-DELETE FROM stat_daily;
-DELETE FROM rec_user_item;
-DELETE FROM user_behavior;
-DELETE FROM inbox_message;
-
-DELETE FROM user_feed_post;
-
-DELETE FROM sys_user_oauth;
-DELETE FROM sys_user_role;
-DELETE FROM sys_login_log;
-DELETE FROM user_cart;
-DELETE FROM sys_user;
+-- 全部业务表已在文件开头 DROP 后重建，无需再逐表 DELETE；
+-- 这样也能避免客户端的「安全更新」模式因无 WHERE 的 DELETE 中止整个导入。
 
 -- -----------------------------------------------------------------------------
 -- A. 用户与权限
@@ -1510,7 +1453,10 @@ INSERT INTO user_feed_post (
 ) VALUES
 (6, 15, '北区新开的川菜窗口，鱼香肉丝盖饭好吃！', 13, '/uploads/demo/feed4.jpg', '2026-11-22 12:30:00', 1, 1),
 (7, 16, '咖啡加可颂，期末续命套餐。', 18, '/uploads/demo/feed5.jpg', '2026-11-23 15:30:00', 1, 2),
-(8, 2, '东区甜品站打卡，杨枝甘露值得一试。', 28, NULL, '2026-11-24 20:00:00', 1, 1);
+(8, 2, '东区甜品站打卡，杨枝甘露值得一试。', 28, NULL, '2026-11-24 20:00:00', 1, 1),
+(9, 5, '今天试了香辣鸡腿面，辣得很过瘾，面条也很筋道。', 3, '/uploads/demo/feed2.jpg', '2026-11-25 12:20:00', 1, 2),
+(10, 5, '美式配可颂，图书馆自习续命套餐。', 18, '/uploads/demo/feed5.jpg', '2026-11-26 15:00:00', 1, 3),
+(11, 5, '晚饭不知道吃什么，来一份鱼香肉丝盖饭准没错。', 13, NULL, '2026-11-27 18:40:00', 1, 1);
 
 INSERT INTO inbox_message (
   id, user_id, msg_type, title, content, ref_type, ref_id, is_read, created_at
@@ -1669,7 +1615,8 @@ JOIN (
   WHERE success = 1 AND user_id IS NOT NULL
   GROUP BY user_id
 ) l ON l.user_id = u.id
-SET u.last_login_at = l.last_at, u.updated_at = u.updated_at;
+SET u.last_login_at = l.last_at, u.updated_at = u.updated_at
+WHERE u.id > 0;
 
 -- 订单主表（金额均为有效状态的订单，用于默认近 7 天看板）
 INSERT INTO food_order (

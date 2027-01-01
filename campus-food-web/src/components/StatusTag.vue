@@ -23,6 +23,7 @@ const MAPS: Record<Kind, Record<string, { label: string; type: TagType }>> = {
     '2': { label: '进行中', type: 'primary' },
     '3': { label: '已结束', type: 'info' },
     '4': { label: '已取消', type: 'danger' },
+    '5': { label: '已截止', type: 'warning' },
   },
   audit: {
     '0': { label: '待审核', type: 'warning' },

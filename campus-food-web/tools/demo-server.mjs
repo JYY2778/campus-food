@@ -1069,6 +1069,27 @@ const activities = [
     createdAt: shift(-40),
     members: [{ userId: 1, role: 1, status: 1, joinedAt: shift(-40) }],
   },
+  {
+    activityId: 10,
+    title: '明晚烤肉局',
+    creatorId: 4,
+    creatorNickname: '大熊',
+    meetTime: daysFromNow(1, 19, 0),
+    meetPlace: '北区夜市 6 号摊',
+    foodType: '烧烤',
+    relatedFoodId: 10,
+    relatedFoodName: '烤鸡翅',
+    relatedMerchantId: 14,
+    maxMembers: 6,
+    description: '报名已截止，已报名的同学明晚准时见。',
+    signupDeadline: daysFromNow(-1, 20, 0),
+    status: 5,
+    createdAt: shift(-10),
+    members: [
+      { userId: 4, role: 1, status: 1, joinedAt: shift(-10) },
+      { userId: 1, role: 0, status: 1, joinedAt: shift(-9) },
+    ],
+  },
 ];
 
 const feedbacks = [
@@ -1147,6 +1168,24 @@ function activityDetail(activity, viewer) {
     });
   return { ...activityVO(activity, viewer), members };
 }
+
+/** 对齐后端的到点懒更新：报名截止 → 已截止，开饭时间到 → 已结束。 */
+function refreshActivity(activity) {
+  if (!activity || activity.status === 3 || activity.status === 4) return activity;
+  const current = Date.now();
+  const meetAt = new Date(activity.meetTime).getTime();
+  if (!Number.isNaN(meetAt) && current >= meetAt) {
+    activity.status = 3;
+    return activity;
+  }
+  if ((activity.status === 0 || activity.status === 1) && activity.signupDeadline) {
+    const deadlineAt = new Date(activity.signupDeadline).getTime();
+    if (!Number.isNaN(deadlineAt) && current >= deadlineAt) activity.status = 5;
+  }
+  return activity;
+}
+
+const refreshActivities = () => activities.forEach(refreshActivity);
 
 function orderSummary(order) {
   return {
@@ -1752,6 +1791,7 @@ async function handleApi(req, res, url) {
   /* -------- 拼单约饭 -------- */
 
   if (pathname === '/social/meal-activities' && method === 'GET') {
+    refreshActivities();
     let list = activities.slice();
     if (query.status !== undefined && query.status !== '') {
       list = list.filter((activity) => activity.status === Number(query.status));
@@ -1781,6 +1821,9 @@ async function handleApi(req, res, url) {
     const maxMembers = Number(body.maxMembers);
     if (!title || !meetTime || !meetPlace) return fail(res, 400, '活动名称、时间、地点都要填');
     if (!maxMembers || maxMembers < 2 || maxMembers > 50) return fail(res, 400, '人数上限 2-50');
+    const signupDeadline = body.signupDeadline || null;
+    const deadlineAt = signupDeadline ? new Date(signupDeadline).getTime() : NaN;
+    const initialStatus = Number.isFinite(deadlineAt) && Date.now() >= deadlineAt ? 5 : 0;
     const activity = {
       activityId: Math.max(...activities.map((entry) => entry.activityId)) + 1,
       title,
@@ -1796,15 +1839,15 @@ async function handleApi(req, res, url) {
       relatedMerchantId: body.relatedMerchantId ?? null,
       maxMembers,
       description: body.description || null,
-      signupDeadline: body.signupDeadline || null,
-      status: 0,
+      signupDeadline,
+      status: initialStatus,
       createdAt: now(),
       members: [{ userId: user.id, role: 1, status: 1, joinedAt: now() }],
     };
     activities.push(activity);
     return ok(res, {
       activityId: activity.activityId,
-      status: 0,
+      status: initialStatus,
       currentMembers: 1,
       createdAt: activity.createdAt,
     });
@@ -1812,6 +1855,7 @@ async function handleApi(req, res, url) {
 
   const activityMatch = /^\/social\/meal-activities\/(\d+)$/.exec(pathname);
   if (activityMatch && method === 'GET') {
+    refreshActivities();
     const activity = activities.find((entry) => entry.activityId === Number(activityMatch[1]));
     if (!activity || activity.status === 4) return fail(res, 400, '活动不存在或已取消');
     return ok(res, activityDetail(activity, user));
@@ -1820,12 +1864,14 @@ async function handleApi(req, res, url) {
   const activityAction = /^\/social\/meal-activities\/(\d+)\/(join|quit|cancel|feedback)$/.exec(pathname);
   if (activityAction && method === 'POST') {
     if (!requireUser()) return;
+    refreshActivities();
     const activity = activities.find((entry) => entry.activityId === Number(activityAction[1]));
     if (!activity) return fail(res, 400, '活动不存在');
     const action = activityAction[2];
 
     if (action === 'join') {
       if (activity.creatorId === user.id) return fail(res, 400, '不能报名自己发起的活动');
+      if (activity.status === 5) return fail(res, 400, '报名已截止');
       const member = activity.members.find((entry) => entry.userId === user.id);
       if (member && member.status === 1) return fail(res, 400, '已经报名过了');
       if (activity.status !== 0) return fail(res, 400, '活动不在报名中');
@@ -1883,6 +1929,7 @@ async function handleApi(req, res, url) {
 
   const membersMatch = /^\/social\/meal-activities\/(\d+)\/members$/.exec(pathname);
   if (membersMatch && method === 'GET') {
+    refreshActivities();
     const activity = activities.find((entry) => entry.activityId === Number(membersMatch[1]));
     if (!activity) return fail(res, 400, '活动不存在');
     const list = activity.members
@@ -1904,6 +1951,7 @@ async function handleApi(req, res, url) {
   const removeMemberMatch = /^\/social\/meal-activities\/(\d+)\/members\/(\d+)$/.exec(pathname);
   if (removeMemberMatch && method === 'DELETE') {
     if (!requireUser()) return;
+    refreshActivities();
     const activity = activities.find((entry) => entry.activityId === Number(removeMemberMatch[1]));
     if (!activity) return fail(res, 400, '活动不存在');
     if (activity.creatorId !== user.id) return fail(res, 400, '只有发起人可以移出成员');
@@ -1919,6 +1967,7 @@ async function handleApi(req, res, url) {
   const feedbackMatch = /^\/social\/meal-activities\/(\d+)\/feedback$/.exec(pathname);
   if (feedbackMatch && method === 'GET') {
     if (!requireUser()) return;
+    refreshActivities();
     const activityId = Number(feedbackMatch[1]);
     const activity = activities.find((entry) => entry.activityId === activityId);
     if (!activity) return fail(res, 400, '活动不存在');

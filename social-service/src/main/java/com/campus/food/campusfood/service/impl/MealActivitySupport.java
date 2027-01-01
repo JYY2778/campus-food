@@ -119,7 +119,10 @@ public class MealActivitySupport {
     }
 
     /**
-     * 到点懒更新：报名中/已满 → 进行中 → 已结束。已取消不动。无定时任务。
+     * 到点懒更新。无定时任务，读详情、报名、退出、名单管理、取消与反馈前都会调用。
+     *
+     * <p>顺序为：报名中/已满且报名截止已到 → 已截止；开饭时间已到 → 已结束。
+     * 已取消/已结束不再变化；已截止与进行中到期后也会置为已结束。
      *
      * @param row 活动，允许为 null
      */
@@ -127,21 +130,28 @@ public class MealActivitySupport {
         if (row == null || row.getMeetTime() == null || row.getStatus() == null) {
             return;
         }
-        if (row.getStatus() == MealActivityConstants.STATUS_CANCELLED
-                || row.getStatus() == MealActivityConstants.STATUS_ENDED) {
+        int status = row.getStatus();
+        if (status == MealActivityConstants.STATUS_CANCELLED
+                || status == MealActivityConstants.STATUS_ENDED) {
             return;
         }
-        if (LocalDateTime.now().isBefore(row.getMeetTime())) {
+        LocalDateTime now = LocalDateTime.now();
+        if (!now.isBefore(row.getMeetTime())) {
+            if (status == MealActivityConstants.STATUS_SIGNUP
+                    || status == MealActivityConstants.STATUS_FULL
+                    || status == MealActivityConstants.STATUS_ONGOING
+                    || status == MealActivityConstants.STATUS_CLOSED) {
+                mealActivityMapper.updateStatus(row.getId(), MealActivityConstants.STATUS_ENDED);
+                row.setStatus(MealActivityConstants.STATUS_ENDED);
+            }
             return;
         }
-        if (row.getStatus() == MealActivityConstants.STATUS_SIGNUP
-                || row.getStatus() == MealActivityConstants.STATUS_FULL) {
-            mealActivityMapper.updateStatus(row.getId(), MealActivityConstants.STATUS_ONGOING);
-            row.setStatus(MealActivityConstants.STATUS_ONGOING);
-        }
-        if (row.getStatus() == MealActivityConstants.STATUS_ONGOING) {
-            mealActivityMapper.updateStatus(row.getId(), MealActivityConstants.STATUS_ENDED);
-            row.setStatus(MealActivityConstants.STATUS_ENDED);
+        if ((status == MealActivityConstants.STATUS_SIGNUP
+                || status == MealActivityConstants.STATUS_FULL)
+                && row.getSignupDeadline() != null
+                && !now.isBefore(row.getSignupDeadline())) {
+            mealActivityMapper.updateStatus(row.getId(), MealActivityConstants.STATUS_CLOSED);
+            row.setStatus(MealActivityConstants.STATUS_CLOSED);
         }
     }
 
