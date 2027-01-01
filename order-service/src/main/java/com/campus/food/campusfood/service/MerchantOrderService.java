@@ -24,5 +24,7 @@ public interface MerchantOrderService {
 
     void cancelOrder(Long orderId, String reason);
 
+    void deliverOrder(Long orderId);
+
     void completeOrder(Long orderId);
 }

@@ -95,6 +95,12 @@ public class OrderController {
         merchantOrderService.cancelOrder(orderId, dto == null ? null : dto.getReason());
     }
 
+    // 商家开始配送：已接单 -> 配送中
+    @PostMapping("/merchant/orders/{orderId}/deliver")
+    public void deliverOrder(@PathVariable("orderId") Long orderId) {
+        merchantOrderService.deliverOrder(orderId);
+    }
+
     // 商家完成订单
     @PostMapping("/merchant/orders/{orderId}/complete")
     public void completeOrder(@PathVariable("orderId") Long orderId) {

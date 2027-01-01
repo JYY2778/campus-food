@@ -274,6 +274,21 @@ export interface ChatMessageVO {
   createdAt: string;
 }
 
+/** `/ws/notifications` 推送的聊天消息事件 */
+export interface ChatSocketMessage {
+  type?: string;
+  sessionId: number;
+  sessionType?: number;
+  msgId: string;
+  clientMsgId?: string | null;
+  fromUserId: number;
+  fromNickname?: string | null;
+  fromAvatarUrl?: string | null;
+  msgType: string;
+  content: string;
+  createdAt: string;
+}
+
 export interface ChatMessagePageVO {
   sessionId: number;
   hasMore: boolean;
@@ -497,7 +512,18 @@ export interface MerchantOrderStatsVO {
     amount: number;
   }[];
   topFoods: {
+    foodId?: number;
     foodName: string;
+    categoryName?: string;
+    orderCount?: number;
+    quantity: number;
+    amount: number;
+  }[];
+  foods?: {
+    foodId: number;
+    foodName: string;
+    categoryName: string;
+    orderCount: number;
     quantity: number;
     amount: number;
   }[];

@@ -8,7 +8,7 @@
  * 真实联调请启动 Java 网关，不要用本文件代替后端。
  */
 import http from 'node:http';
-import { randomInt } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +31,15 @@ const daysFromNow = (days, hour = 18, minute = 30) => {
   return fmt(d);
 };
 const now = () => fmt(new Date());
+const dateOnly = (date) =>
+  `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+
+function parseDateOnly(value, fallback) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ''));
+  if (!match) return fallback;
+  const parsed = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
+}
 
 function send(res, status, body) {
   const text = body === undefined ? '' : JSON.stringify(body);
@@ -333,6 +342,15 @@ const categories = [
     ],
   },
 ];
+
+function categoryNameOf(categoryId) {
+  for (const parent of categories) {
+    if (parent.id === categoryId) return parent.name;
+    const child = (parent.children ?? []).find((entry) => entry.id === categoryId);
+    if (child) return child.name;
+  }
+  return '未分类';
+}
 
 const merchants = [
   {
@@ -917,6 +935,157 @@ const orders = [
     cancelledAt: null,
     createdAt: shift(-1),
   },
+  {
+    orderId: 1005,
+    orderNo: '202611240005',
+    userId: 2,
+    merchantId: 8,
+    shopName: '一食堂窗口',
+    items: [
+      { foodId: 1, foodName: '黄焖鸡米饭', unitPrice: 18, quantity: 1, amount: 18 },
+      { foodId: 2, foodName: '番茄鸡蛋面', unitPrice: 12, quantity: 1, amount: 12 },
+    ],
+    totalAmount: 30,
+    payAmount: 30,
+    deliveryType: 2,
+    deliveryAddress: '西区2号宿舍楼 508',
+    remark: '多放青菜',
+    status: 'DELIVERING',
+    cancelReason: null,
+    paidAt: shift(-1.2),
+    acceptedAt: shift(-1),
+    completedAt: null,
+    cancelledAt: null,
+    createdAt: shift(-1.2),
+  },
+  {
+    orderId: 1006,
+    orderNo: '202611240006',
+    userId: 1,
+    merchantId: 8,
+    shopName: '一食堂窗口',
+    items: [{ foodId: 2, foodName: '番茄鸡蛋面', unitPrice: 12, quantity: 2, amount: 24 }],
+    totalAmount: 24,
+    payAmount: 24,
+    deliveryType: 2,
+    deliveryAddress: '西区2号宿舍楼 508',
+    remark: null,
+    status: 'COMPLETED',
+    cancelReason: null,
+    paidAt: shift(-25),
+    acceptedAt: shift(-24.5),
+    completedAt: shift(-24),
+    cancelledAt: null,
+    createdAt: shift(-25),
+  },
+  {
+    orderId: 1007,
+    orderNo: '202611240007',
+    userId: 2,
+    merchantId: 8,
+    shopName: '一食堂窗口',
+    items: [{ foodId: 1, foodName: '黄焖鸡米饭', unitPrice: 18, quantity: 3, amount: 54 }],
+    totalAmount: 54,
+    payAmount: 54,
+    deliveryType: 1,
+    deliveryAddress: null,
+    remark: null,
+    status: 'COMPLETED',
+    cancelReason: null,
+    paidAt: shift(-50),
+    acceptedAt: shift(-49.5),
+    completedAt: shift(-49),
+    cancelledAt: null,
+    createdAt: shift(-50),
+  },
+  {
+    orderId: 1008,
+    orderNo: '202611240008',
+    userId: 3,
+    merchantId: 8,
+    shopName: '一食堂窗口',
+    items: [
+      { foodId: 1, foodName: '黄焖鸡米饭', unitPrice: 18, quantity: 1, amount: 18 },
+      { foodId: 2, foodName: '番茄鸡蛋面', unitPrice: 12, quantity: 2, amount: 24 },
+    ],
+    totalAmount: 42,
+    payAmount: 42,
+    deliveryType: 2,
+    deliveryAddress: '南区5号宿舍楼 106',
+    remark: null,
+    status: 'COMPLETED',
+    cancelReason: null,
+    paidAt: shift(-75),
+    acceptedAt: shift(-74.5),
+    completedAt: shift(-74),
+    cancelledAt: null,
+    createdAt: shift(-75),
+  },
+  {
+    orderId: 1009,
+    orderNo: '202611240009',
+    userId: 1,
+    merchantId: 8,
+    shopName: '一食堂窗口',
+    items: [{ foodId: 2, foodName: '番茄鸡蛋面', unitPrice: 12, quantity: 1, amount: 12 }],
+    totalAmount: 12,
+    payAmount: 12,
+    deliveryType: 1,
+    deliveryAddress: null,
+    remark: null,
+    status: 'COMPLETED',
+    cancelReason: null,
+    paidAt: shift(-100),
+    acceptedAt: shift(-99.5),
+    completedAt: shift(-99),
+    cancelledAt: null,
+    createdAt: shift(-100),
+  },
+  {
+    orderId: 1010,
+    orderNo: '202611240010',
+    userId: 4,
+    merchantId: 8,
+    shopName: '一食堂窗口',
+    items: [{ foodId: 1, foodName: '黄焖鸡米饭', unitPrice: 18, quantity: 2, amount: 36 }],
+    totalAmount: 36,
+    payAmount: 36,
+    deliveryType: 2,
+    deliveryAddress: '北区3号宿舍楼 214',
+    remark: null,
+    status: 'COMPLETED',
+    cancelReason: null,
+    paidAt: shift(-125),
+    acceptedAt: shift(-124.5),
+    completedAt: shift(-124),
+    cancelledAt: null,
+    createdAt: shift(-125),
+  },
+];
+
+const inboxMessages = [
+  {
+    id: 1,
+    userId: 1,
+    msgType: 'FRIEND',
+    title: '新的好友申请',
+    content: '「大熊」请求添加你为好友，留言：一起吃饭吗？我常去北区烧烤。请到「好友与聊天 → 好友申请」处理。',
+    refType: 'FRIEND_REQUEST',
+    refId: 201,
+    isRead: 0,
+    createdAt: shift(-6),
+  },
+  {
+    id: 2,
+    userId: 1,
+    msgType: 'ORDER',
+    title: '订单已接单',
+    content: '你的订单 202611240003 已被商家接单，正在准备中。',
+    refType: 'ORDER',
+    refId: 1003,
+    isRead: 0,
+    createdAt: shift(-4),
+  },
 ];
 
 const friendRequests = [
@@ -961,6 +1130,15 @@ const sessions = [
     ],
   },
 ];
+
+/* 私聊未读数：key 为 sessionId:userId，进入会话已读后删除 */
+const sessionUnread = new Map();
+const unreadKey = (sessionId, userId) => `${sessionId}:${userId}`;
+const getSessionUnread = (sessionId, userId) => sessionUnread.get(unreadKey(sessionId, userId)) ?? 0;
+const setSessionUnread = (sessionId, userId, count) => {
+  if (count > 0) sessionUnread.set(unreadKey(sessionId, userId), count);
+  else sessionUnread.delete(unreadKey(sessionId, userId));
+};
 
 const activities = [
   {
@@ -1351,6 +1529,39 @@ async function handleApi(req, res, url) {
     });
   }
 
+  /* -------- 站内信 -------- */
+
+  if (pathname === '/user/inbox' && method === 'GET') {
+    if (!requireUser()) return;
+    let list = inboxMessages.filter((entry) => entry.userId === user.id);
+    if (query.msgType) list = list.filter((entry) => entry.msgType === query.msgType);
+    if (query.unreadOnly === 'true') list = list.filter((entry) => entry.isRead === 0);
+    list = list.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    return ok(res, paginate(list, query.page, query.size));
+  }
+
+  if (pathname === '/user/inbox/unread-count' && method === 'GET') {
+    if (!requireUser()) return;
+    return ok(res, inboxMessages.filter((entry) => entry.userId === user.id && entry.isRead === 0).length);
+  }
+
+  if (pathname === '/user/inbox/read-all' && method === 'PUT') {
+    if (!requireUser()) return;
+    for (const entry of inboxMessages) {
+      if (entry.userId === user.id) entry.isRead = 1;
+    }
+    return ok(res, undefined);
+  }
+
+  const inboxRead = /^\/user\/inbox\/(\d+)\/read$/.exec(pathname);
+  if (inboxRead && method === 'PUT') {
+    if (!requireUser()) return;
+    const entry = inboxMessages.find((row) => row.id === Number(inboxRead[1]) && row.userId === user.id);
+    if (!entry) return fail(res, 400, '消息不存在');
+    entry.isRead = 1;
+    return ok(res, undefined);
+  }
+
   /* -------- 个人中心 -------- */
 
   if (pathname === '/user/profile' && method === 'GET') {
@@ -1610,6 +1821,25 @@ async function handleApi(req, res, url) {
       handledAt: null,
     };
     friendRequests.push(request);
+    const note = request.message ? `，留言：${request.message}` : '';
+    inboxMessages.push({
+      id: Math.max(0, ...inboxMessages.map((entry) => entry.id)) + 1,
+      userId: toUserId,
+      msgType: 'FRIEND',
+      title: '新的好友申请',
+      content: `「${user.nickname}」请求添加你为好友${note}。请到「好友与聊天 → 好友申请」处理。`,
+      refType: 'FRIEND_REQUEST',
+      refId: request.id,
+      isRead: 0,
+      createdAt: now(),
+    });
+    notifyUser(toUserId, {
+      type: 'FRIEND_REQUEST',
+      requestId: request.id,
+      fromUserId: user.id,
+      fromNickname: user.nickname,
+      message: request.message,
+    });
     return ok(res, { ...request, fromNickname: user.nickname });
   }
 
@@ -1622,12 +1852,43 @@ async function handleApi(req, res, url) {
     if (!request) return fail(res, 400, '好友申请不存在');
     request.status = status;
     request.handledAt = now();
+    for (const entry of inboxMessages) {
+      if (entry.userId === user.id && entry.refType === 'FRIEND_REQUEST' && entry.refId === request.id) {
+        entry.isRead = 1;
+      }
+    }
     if (status === 1 && !isFriend(request.fromUserId, request.toUserId)) {
       friendPairs.push(
         { userId: request.fromUserId, friendId: request.toUserId, createdAt: now() },
         { userId: request.toUserId, friendId: request.fromUserId, createdAt: now() },
       );
     }
+    inboxMessages.push({
+      id: Math.max(0, ...inboxMessages.map((entry) => entry.id)) + 1,
+      userId: request.fromUserId,
+      msgType: 'FRIEND',
+      title: status === 1 ? '好友申请已通过' : '好友申请被拒绝',
+      content:
+        status === 1
+          ? `「${user.nickname}」已同意你的好友申请，快去打个招呼吧。`
+          : `「${user.nickname}」拒绝了你的好友申请。`,
+      refType: 'FRIEND_REQUEST',
+      refId: request.id,
+      isRead: 0,
+      createdAt: now(),
+    });
+    notifyUser(request.fromUserId, {
+      type: 'FRIEND_REQUEST_RESULT',
+      requestId: request.id,
+      fromUserId: user.id,
+      fromNickname: user.nickname,
+      accepted: status === 1,
+      title: status === 1 ? '好友申请已通过' : '好友申请被拒绝',
+      content:
+        status === 1
+          ? `「${user.nickname}」已同意你的好友申请，快去打个招呼吧。`
+          : `「${user.nickname}」拒绝了你的好友申请。`,
+    });
     const from = findUser(request.fromUserId);
     return ok(res, { ...request, fromNickname: from?.nickname ?? null });
   }
@@ -1705,6 +1966,61 @@ async function handleApi(req, res, url) {
     });
   }
 
+  if (pathname === '/social/sessions' && method === 'GET') {
+    if (!requireUser()) return;
+    const list = sessions
+      .filter((entry) => entry.members.includes(user.id))
+      .map((entry) => {
+        const peerId = entry.members.find((memberId) => memberId !== user.id);
+        const peer = peerId ? findUser(peerId) : null;
+        const last = entry.messages[entry.messages.length - 1];
+        return {
+          sessionId: entry.sessionId,
+          sessionType: entry.sessionType,
+          title: entry.title ?? null,
+          memberCount: entry.members.length,
+          peerUserId: peer?.id ?? null,
+          peerNickname: peer?.nickname ?? null,
+          peerAvatarUrl: peer?.avatarUrl ?? null,
+          unreadCount: getSessionUnread(entry.sessionId, user.id),
+          lastMsgPreview: last ? (last.msgType === 'IMAGE' ? '[图片]' : last.content) : null,
+          lastMsgAt: last?.createdAt ?? null,
+          createdAt: entry.messages[0]?.createdAt ?? now(),
+        };
+      })
+      .sort((a, b) => new Date(b.lastMsgAt ?? b.createdAt) - new Date(a.lastMsgAt ?? a.createdAt));
+    return ok(res, list);
+  }
+
+  if (pathname === '/social/unread-count' && method === 'GET') {
+    if (!requireUser()) return;
+    let total = 0;
+    for (const entry of sessions) {
+      if (entry.members.includes(user.id)) total += getSessionUnread(entry.sessionId, user.id);
+    }
+    return ok(res, total);
+  }
+
+  if (pathname === '/social/unread-by-peer' && method === 'GET') {
+    if (!requireUser()) return;
+    const list = sessions
+      .filter((entry) => entry.members.includes(user.id))
+      .map((entry) => ({
+        sessionId: entry.sessionId,
+        peerUserId: entry.members.find((memberId) => memberId !== user.id) ?? null,
+        unreadCount: getSessionUnread(entry.sessionId, user.id),
+      }))
+      .filter((row) => row.unreadCount > 0 && row.peerUserId != null);
+    return ok(res, list);
+  }
+
+  const sessionRead = /^\/social\/sessions\/(\d+)\/read$/.exec(pathname);
+  if (sessionRead && method === 'POST') {
+    if (!requireUser()) return;
+    setSessionUnread(Number(sessionRead[1]), user.id, 0);
+    return ok(res, undefined);
+  }
+
   const messagesMatch = /^\/social\/sessions\/(\d+)\/messages$/.exec(pathname);
   if (messagesMatch && method === 'GET') {
     if (!requireUser()) return;
@@ -1739,6 +2055,29 @@ async function handleApi(req, res, url) {
       createdAt: now(),
     };
     session.messages.push(message);
+    if (session.sessionType === 1) {
+      for (const memberId of session.members) {
+        if (memberId !== user.id) {
+          setSessionUnread(sessionId, memberId, getSessionUnread(sessionId, memberId) + 1);
+        }
+      }
+    }
+    for (const memberId of session.members) {
+      if (memberId === user.id) continue;
+      notifyUser(memberId, {
+        type: 'CHAT_MESSAGE',
+        sessionId,
+        sessionType: session.sessionType,
+        msgId: message.msgId,
+        clientMsgId: message.clientMsgId,
+        fromUserId: user.id,
+        fromNickname: user.nickname,
+        fromAvatarUrl: user.avatarUrl ?? null,
+        msgType: message.msgType,
+        content: message.content,
+        createdAt: message.createdAt,
+      });
+    }
     return ok(res, message);
   }
 
@@ -2206,9 +2545,101 @@ async function handleApi(req, res, url) {
   if (pathname === '/order/orders' && method === 'GET') {
     if (!requireUser()) return;
     let list = orders.filter((order) => order.userId === user.id);
-    if (query.status) list = list.filter((order) => order.status === query.status);
+    if (query.status === 'ONGOING') {
+      list = list.filter((order) => ['PAID', 'ACCEPTED', 'DELIVERING'].includes(order.status));
+    } else if (query.status) {
+      list = list.filter((order) => order.status === query.status);
+    }
     list = list.slice().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     return ok(res, paginate(list.map(orderSummary), query.page, query.size));
+  }
+
+  if (pathname === '/order/merchant/orders/stats' && method === 'GET') {
+    if (!requireUser()) return;
+    const myShops = merchants.filter((merchant) => merchant.ownerUserId === user.id).map((merchant) => merchant.id);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const toDate = parseDateOnly(query.to, today);
+    const fromDate = parseDateOnly(query.from, new Date(toDate.getTime() - 6 * 86400000));
+    if (fromDate.getTime() > toDate.getTime()) return fail(res, 400, '开始日期不能晚于结束日期');
+    if (Math.round((toDate.getTime() - fromDate.getTime()) / 86400000) > 365) {
+      return fail(res, 400, '统计跨度不能超过 366 天');
+    }
+
+    const start = fromDate.getTime();
+    const end = toDate.getTime() + 86400000;
+    const validStatuses = ['PAID', 'ACCEPTED', 'DELIVERING', 'COMPLETED'];
+    const scoped = orders.filter(
+      (order) =>
+        myShops.includes(order.merchantId) &&
+        validStatuses.includes(order.status) &&
+        new Date(order.createdAt).getTime() >= start &&
+        new Date(order.createdAt).getTime() < end,
+    );
+
+    const dailyMap = new Map();
+    for (let time = start; time < end; time += 86400000) {
+      const key = dateOnly(new Date(time));
+      dailyMap.set(key, { statDate: key, orderCount: 0, payAmount: 0 });
+    }
+    let payAmount = 0;
+    for (const order of scoped) {
+      payAmount += order.payAmount;
+      const row = dailyMap.get(String(order.createdAt).slice(0, 10));
+      if (row) {
+        row.orderCount += 1;
+        row.payAmount = Number((row.payAmount + order.payAmount).toFixed(2));
+      }
+    }
+
+    const categoryMap = new Map();
+    const foodMap = new Map();
+    for (const order of scoped) {
+      for (const item of order.items ?? []) {
+        const food = foods.find((entry) => entry.id === item.foodId);
+        const categoryName = food ? categoryNameOf(food.categoryId) : '未分类';
+        const category = categoryMap.get(categoryName) ?? { categoryName, quantity: 0, amount: 0 };
+        category.quantity += item.quantity;
+        category.amount = Number((category.amount + item.amount).toFixed(2));
+        categoryMap.set(categoryName, category);
+
+        const foodKey = item.foodId ?? item.foodName;
+        const row =
+          foodMap.get(foodKey) ?? {
+            foodId: item.foodId,
+            foodName: item.foodName,
+            categoryName,
+            orderCount: 0,
+            quantity: 0,
+            amount: 0,
+            orderIds: new Set(),
+          };
+        row.quantity += item.quantity;
+        row.amount = Number((row.amount + item.amount).toFixed(2));
+        row.orderIds.add(order.orderId);
+        row.orderCount = row.orderIds.size;
+        foodMap.set(foodKey, row);
+      }
+    }
+
+    const categories = [...categoryMap.values()].sort((a, b) => b.quantity - a.quantity);
+    const foodsDetail = [...foodMap.values()]
+      .map(({ orderIds, ...rest }) => rest)
+      .sort((a, b) => b.quantity - a.quantity || b.amount - a.amount);
+    const pendingCount = orders.filter(
+      (order) => myShops.includes(order.merchantId) && order.status === 'PAID',
+    ).length;
+    return ok(res, {
+      from: dateOnly(fromDate),
+      to: dateOnly(toDate),
+      orderCount: scoped.length,
+      payAmount: Number(payAmount.toFixed(2)),
+      pendingCount,
+      daily: [...dailyMap.values()],
+      categories,
+      topFoods: foodsDetail.slice(0, 8),
+      foods: foodsDetail,
+    });
   }
 
   if (pathname === '/order/merchant/orders' && method === 'GET') {
@@ -2230,7 +2661,7 @@ async function handleApi(req, res, url) {
     return ok(res, order);
   }
 
-  const merchantOrderAction = /^\/order\/merchant\/orders\/(\d+)\/(accept|cancel|complete)$/.exec(pathname);
+  const merchantOrderAction = /^\/order\/merchant\/orders\/(\d+)\/(accept|deliver|cancel|complete)$/.exec(pathname);
   if (merchantOrderAction && method === 'POST') {
     if (!requireUser()) return;
     const order = orders.find((entry) => entry.orderId === Number(merchantOrderAction[1]));
@@ -2243,8 +2674,12 @@ async function handleApi(req, res, url) {
       order.status = 'ACCEPTED';
       order.acceptedAt = now();
     }
+    if (action === 'deliver') {
+      if (order.status !== 'ACCEPTED') return fail(res, 400, '只有已接单的订单可以开始配送');
+      order.status = 'DELIVERING';
+    }
     if (action === 'complete') {
-      if (order.status !== 'ACCEPTED') return fail(res, 400, '当前状态不能完成');
+      if (order.status !== 'DELIVERING') return fail(res, 400, '只有配送中的订单可以完成');
       order.status = 'COMPLETED';
       order.completedAt = now();
     }
@@ -2462,6 +2897,175 @@ location.replace(${JSON.stringify(safeNext)});
   }
 
   fail(res, 404, 'Not Found');
+});
+
+/* ------------------------------ WebSocket 实时通知 ------------------------------ */
+
+const wsClients = new Map();
+
+function wsSendText(socket, text) {
+  const payload = Buffer.from(text, 'utf8');
+  let header;
+  if (payload.length < 126) {
+    header = Buffer.from([0x81, payload.length]);
+  } else if (payload.length < 65536) {
+    header = Buffer.alloc(4);
+    header[0] = 0x81;
+    header[1] = 126;
+    header.writeUInt16BE(payload.length, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = 0x81;
+    header[1] = 127;
+    header.writeBigUInt64BE(BigInt(payload.length), 2);
+  }
+  try {
+    socket.write(Buffer.concat([header, payload]));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 向某个用户的全部 WebSocket 连接推送 JSON 事件 */
+function notifyUser(userId, payload) {
+  const clients = wsClients.get(Number(userId));
+  if (!clients || clients.size === 0) return;
+  const text = JSON.stringify(payload);
+  for (const socket of [...clients]) {
+    if (socket.destroyed) {
+      clients.delete(socket);
+      continue;
+    }
+    if (!wsSendText(socket, text)) {
+      clients.delete(socket);
+      try {
+        socket.destroy();
+      } catch {
+        // 连接已断开时忽略
+      }
+    }
+  }
+  if (clients.size === 0) wsClients.delete(Number(userId));
+}
+
+server.on('upgrade', (req, socket) => {
+  const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+  if (url.pathname !== '/api/ws/notifications') {
+    socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  const token = url.searchParams.get('token') || '';
+  const match = /^demo-token-(\d+)$/.exec(token);
+  const user = match ? findUser(Number(match[1])) : null;
+  if (!user) {
+    socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+    socket.destroy();
+    return;
+  }
+  const key = req.headers['sec-websocket-key'];
+  if (!key) {
+    socket.destroy();
+    return;
+  }
+  const accept = createHash('sha1')
+    .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+    .digest('base64');
+  socket.write(
+    [
+      'HTTP/1.1 101 Switching Protocols',
+      'Upgrade: websocket',
+      'Connection: Upgrade',
+      `Sec-WebSocket-Accept: ${accept}`,
+      '',
+      '',
+    ].join('\r\n'),
+  );
+  socket.setNoDelay(true);
+
+  const clients = wsClients.get(user.id) ?? new Set();
+  clients.add(socket);
+  wsClients.set(user.id, clients);
+
+  let buffer = Buffer.alloc(0);
+  let cleaned = false;
+  const cleanup = () => {
+    if (cleaned) return;
+    cleaned = true;
+    const set = wsClients.get(user.id);
+    if (set) {
+      set.delete(socket);
+      if (set.size === 0) wsClients.delete(user.id);
+    }
+  };
+  socket.on('close', cleanup);
+  socket.on('error', cleanup);
+  socket.on('data', (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    while (buffer.length >= 2) {
+      const b1 = buffer[1];
+      const opcode = buffer[0] & 0x0f;
+      const masked = (b1 & 0x80) !== 0;
+      let length = b1 & 0x7f;
+      let offset = 2;
+      if (length === 126) {
+        if (buffer.length < 4) return;
+        length = buffer.readUInt16BE(2);
+        offset = 4;
+      } else if (length === 127) {
+        if (buffer.length < 10) return;
+        const big = buffer.readBigUInt64BE(2);
+        if (big > 1048576n) {
+          socket.destroy();
+          return;
+        }
+        length = Number(big);
+        offset = 10;
+      }
+      let mask;
+      if (masked) {
+        if (buffer.length < offset + 4) return;
+        mask = buffer.subarray(offset, offset + 4);
+        offset += 4;
+      }
+      if (buffer.length < offset + length) return;
+      let payload = buffer.subarray(offset, offset + length);
+      if (masked) {
+        payload = Buffer.from(payload);
+        for (let i = 0; i < payload.length; i += 1) payload[i] ^= mask[i % 4];
+      }
+      buffer = buffer.subarray(offset + length);
+      if (opcode === 0x8) {
+        try {
+          socket.write(Buffer.from([0x88, 0x00]));
+        } catch {
+          // 连接已断开时忽略
+        }
+        socket.end();
+        cleanup();
+        return;
+      }
+      if (opcode === 0x9) {
+        const pong = Buffer.concat([Buffer.from([0x8a, payload.length]), payload]);
+        try {
+          socket.write(pong);
+        } catch {
+          // 连接已断开时忽略
+        }
+        continue;
+      }
+      if (opcode !== 0x1) continue;
+      try {
+        const data = JSON.parse(payload.toString('utf8'));
+        if (data && data.type === 'PING') {
+          wsSendText(socket, JSON.stringify({ type: 'PONG' }));
+        }
+      } catch {
+        // 忽略无法解析的客户端消息
+      }
+    }
+  });
 });
 
 server.listen(PORT, '127.0.0.1', () => {

@@ -56,6 +56,7 @@ export const ORDER_STATUS_OPTIONS = [
   { value: '', label: '全部订单' },
   { value: 'PAID', label: '待接单' },
   { value: 'ACCEPTED', label: '已接单' },
+  { value: 'DELIVERING', label: '配送中' },
   { value: 'COMPLETED', label: '已完成' },
   { value: 'CANCELLED', label: '已取消' },
 ];

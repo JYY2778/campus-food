@@ -4,7 +4,7 @@
 <mapper namespace="com.campus.food.campusfood.mapper.AdminStatsMapper">
 
     <sql id="Valid_Order_Status">
-        o.status IN ('PAID', 'ACCEPTED', 'COMPLETED')
+        o.status IN ('PAID', 'ACCEPTED', 'DELIVERING', 'COMPLETED')
     </sql>
 
     <select id="selectNewUserTrend" resultType="com.campus.food.campusfood.vo.AdminStatsTrendVO">

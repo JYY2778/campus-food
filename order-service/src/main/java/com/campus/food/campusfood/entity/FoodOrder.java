@@ -37,7 +37,8 @@ public class FoodOrder {
     private Long campaignId;
 
     /**
-     * {@code PAID} 已支付待接单 / {@code ACCEPTED} 已接单 / {@code COMPLETED} 已完成 / {@code CANCELLED} 已取消。
+     * {@code PAID} 已支付待接单 / {@code ACCEPTED} 已接单 / {@code DELIVERING} 配送中
+     * / {@code COMPLETED} 已完成 / {@code CANCELLED} 已取消。
      */
     private String status;
 

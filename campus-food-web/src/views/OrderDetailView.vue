@@ -19,16 +19,17 @@ const { data: order, loading, error, reload } = useAsyncData(
 
 const timeline = computed(() => {
   const value = order.value;
-  if (!value) return [] as { label: string; time: string; type: 'primary' | 'success' | 'warning' | 'info' | 'danger' }[];
+  if (!value) return [] as { label: string; time?: string; type: 'primary' | 'success' | 'warning' | 'info' | 'danger' }[];
   const events: {
     label: string;
-    time: string;
+    time?: string;
     type: 'primary' | 'success' | 'warning' | 'info' | 'danger';
   }[] = [
     { label: '提交订单', time: formatDateTime(value.createdAt), type: 'primary' },
   ];
   if (value.paidAt) events.push({ label: '支付成功', time: formatDateTime(value.paidAt), type: 'success' });
   if (value.acceptedAt) events.push({ label: '商家已接单', time: formatDateTime(value.acceptedAt), type: 'success' });
+  if (value.status === 'DELIVERING') events.push({ label: '商家开始配送', type: 'primary' });
   if (value.completedAt) events.push({ label: '订单已完成', time: formatDateTime(value.completedAt), type: 'success' });
   if (value.cancelledAt) events.push({ label: '订单已取消', time: formatDateTime(value.cancelledAt), type: 'danger' });
   return events;
@@ -71,6 +72,15 @@ const timeline = computed(() => {
           :closable="false"
           title="订单已取消"
           :description="order.cancelReason || '商家取消了这一单'"
+          style="margin-bottom: 18px"
+        />
+        <el-alert
+          v-if="order.status === 'DELIVERING'"
+          type="success"
+          show-icon
+          :closable="false"
+          title="订单配送中"
+          description="商家已开始配送，请留意配送通知。"
           style="margin-bottom: 18px"
         />
 

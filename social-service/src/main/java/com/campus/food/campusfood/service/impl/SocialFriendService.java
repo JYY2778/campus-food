@@ -2,7 +2,9 @@ package com.campus.food.campusfood.service.impl;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.campus.food.campusfood.common.SocialRedisKeys;
+import com.campus.food.campusfood.dto.InboxCreateDTO;
 import com.campus.food.campusfood.entity.FriendRequest;
 import com.campus.food.campusfood.entity.Friendship;
 import com.campus.food.campusfood.exception.BizException;
@@ -22,6 +25,7 @@ import com.campus.food.campusfood.mapper.UserBlacklistMapper;
 import com.campus.food.campusfood.service.FriendshipService;
 import com.campus.food.campusfood.vo.FriendRequestVo;
 import com.campus.food.campusfood.vo.FriendVo;
+import com.campus.food.campusfood.ws.NotificationWebSocketHandler;
 
 /**
  * 好友关系域服务：好友申请与处理、好友列表、删除好友及申请收件箱。
@@ -55,6 +59,7 @@ public class SocialFriendService {
     private final FriendshipService friendshipService;
     private final ChatSessionMemberMapper chatSessionMemberMapper;
     private final SocialSupport support;
+    private final NotificationWebSocketHandler notificationWebSocketHandler;
 
     /**
      * 构造注入好友域所需 Mapper、Redis 与服务。
@@ -66,6 +71,7 @@ public class SocialFriendService {
      * @param friendshipService       好友关系服务，删除好友时复用其双向删除与 Redis 清理
      * @param chatSessionMemberMapper 会话成员表，删除好友后清理双方未读
      * @param support                 社交共享支撑
+     * @param notificationWebSocketHandler 好友申请的实时推送
      */
     public SocialFriendService(FriendRequestMapper friendRequestMapper,
             FriendshipMapper friendshipMapper,
@@ -73,7 +79,8 @@ public class SocialFriendService {
             StringRedisTemplate stringRedisTemplate,
             FriendshipService friendshipService,
             ChatSessionMemberMapper chatSessionMemberMapper,
-            SocialSupport support) {
+            SocialSupport support,
+            NotificationWebSocketHandler notificationWebSocketHandler) {
         this.friendRequestMapper = friendRequestMapper;
         this.friendshipMapper = friendshipMapper;
         this.userBlacklistMapper = userBlacklistMapper;
@@ -81,6 +88,7 @@ public class SocialFriendService {
         this.friendshipService = friendshipService;
         this.chatSessionMemberMapper = chatSessionMemberMapper;
         this.support = support;
+        this.notificationWebSocketHandler = notificationWebSocketHandler;
     }
 
     /**
@@ -136,7 +144,9 @@ public class SocialFriendService {
         request.setStatus(STATUS_PENDING);
         friendRequestMapper.insert(request);
 
-        return toVo(friendRequestMapper.selectById(request.getId()));
+        FriendRequest saved = friendRequestMapper.selectById(request.getId());
+        notifyNewFriendRequest(saved == null ? request : saved, curId);
+        return toVo(saved == null ? request : saved);
     }
 
     /**
@@ -195,7 +205,77 @@ public class SocialFriendService {
         // update 会按主键覆盖状态，此时只有一条待处理记录会走到这里
         friendRequestMapper.update(request);
 
-        return toVo(friendRequestMapper.selectById(request.getId()));
+        FriendRequest saved = friendRequestMapper.selectById(request.getId());
+        notifyFriendRequestResult(saved == null ? request : saved, curId, STATUS_ACCEPTED.equals(targetStatus));
+        return toVo(saved == null ? request : saved);
+    }
+
+    /**
+     * 给被申请人发站内信，提醒对方有新的好友申请。
+     *
+     * @param request    已落库的好友申请
+     * @param fromUserId 申请人
+     */
+    private void notifyNewFriendRequest(FriendRequest request, Long fromUserId) {
+        String nickname = "同学";
+        try {
+            UserInfo from = support.loadUser(fromUserId);
+            if (from.getNickname() != null && !from.getNickname().isBlank()) {
+                nickname = from.getNickname();
+            }
+        } catch (BizException e) {
+            // 昵称取不到时用兜底称呼，不影响站内信
+        }
+        String message = request.getMessage() == null || request.getMessage().isBlank()
+                ? "" : "：" + request.getMessage();
+        support.notifyInbox(new InboxCreateDTO(
+                request.getToUserId(), "FRIEND", "新的好友申请",
+                "「" + nickname + "」请求添加你为好友" + message + "，请到「好友与聊天 → 好友申请」处理。",
+                "FRIEND_REQUEST", request.getId()));
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "FRIEND_REQUEST");
+        payload.put("requestId", request.getId());
+        payload.put("fromUserId", fromUserId);
+        payload.put("fromNickname", nickname);
+        payload.put("message", request.getMessage());
+        notificationWebSocketHandler.sendToUser(request.getToUserId(), payload);
+    }
+
+    /**
+     * 给申请人发站内信，告知好友申请的处理结果。
+     *
+     * @param request  已处理的好友申请
+     * @param handlerId 处理人（被申请人）
+     * @param accepted  是否同意
+     */
+    private void notifyFriendRequestResult(FriendRequest request, Long handlerId, boolean accepted) {
+        String nickname = "对方";
+        try {
+            UserInfo handler = support.loadUser(handlerId);
+            if (handler.getNickname() != null && !handler.getNickname().isBlank()) {
+                nickname = handler.getNickname();
+            }
+        } catch (BizException e) {
+            // 昵称取不到时用兜底称呼，不影响站内信
+        }
+        String title = accepted ? "好友申请已通过" : "好友申请被拒绝";
+        String content = accepted
+                ? "「" + nickname + "」已同意你的好友申请，快去打个招呼吧。"
+                : "「" + nickname + "」拒绝了你的好友申请。";
+        support.notifyInbox(new InboxCreateDTO(
+                request.getFromUserId(), "FRIEND", title, content,
+                "FRIEND_REQUEST", request.getId()));
+
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "FRIEND_REQUEST_RESULT");
+        payload.put("requestId", request.getId());
+        payload.put("fromUserId", handlerId);
+        payload.put("fromNickname", nickname);
+        payload.put("accepted", accepted);
+        payload.put("title", title);
+        payload.put("content", content);
+        notificationWebSocketHandler.sendToUser(request.getFromUserId(), payload);
     }
 
     /**

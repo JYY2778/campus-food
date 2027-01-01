@@ -76,4 +76,12 @@ public interface ChatSessionMemberMapper {
      * @return 影响行数
      */
     int clearUnreadBetween(@Param("userId") Long userId, @Param("peerId") Long peerId);
+
+    /**
+     * 查询会话的全部成员 ID，供消息实时推送使用。
+     *
+     * @param sessionId 会话 ID
+     * @return 成员用户 ID 列表
+     */
+    List<Long> selectUserIdsBySessionId(@Param("sessionId") Long sessionId);
 }

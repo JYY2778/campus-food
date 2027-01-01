@@ -65,4 +65,10 @@
            OR (m.user_id = #{peerId} AND p.user_id = #{userId})
     </update>
 
+    <select id="selectUserIdsBySessionId" resultType="java.lang.Long">
+        SELECT user_id
+        FROM chat_session_member
+        WHERE session_id = #{sessionId}
+    </select>
+
 </mapper>

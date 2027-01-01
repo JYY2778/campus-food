@@ -160,6 +160,8 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
         vo.setCategories(categories == null ? List.of() : categories);
         List<OrderFoodStatVO> topFoods = merchantOrderStatsMapper.selectTopFoods(merchantIds, start, end, 8);
         vo.setTopFoods(topFoods == null ? List.of() : topFoods);
+        List<OrderFoodStatVO> foods = merchantOrderStatsMapper.selectFoodStats(merchantIds, start, end);
+        vo.setFoods(foods == null ? List.of() : foods);
         return vo;
     }
 
@@ -242,6 +244,29 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
     }
 
     @Override
+    public void deliverOrder(Long orderId) {
+        List<Long> merchantIds = requireMerchantShopIds("只有商家可以开始配送");
+        if (orderId == null) {
+            throw new BizException("orderId 不能为空");
+        }
+
+        FoodOrder order = foodOrderMapper.selectById(orderId);
+        if (order == null) {
+            throw new BizException("订单不存在");
+        }
+        assertMerchantOwnsOrder(merchantIds, order);
+        if (!OrderStatusSupport.ACCEPTED.equals(order.getStatus())) {
+            throw new BizException("只有已接单的订单可以开始配送");
+        }
+
+        // 条件更新：只有 ACCEPTED 能变为 DELIVERING，防止重复开始配送。
+        if (foodOrderMapper.deliverIfAccepted(orderId) != 1) {
+            throw new BizException("只有已接单的订单可以开始配送");
+        }
+        notifyOrderStatus(order, "订单配送中", "你的订单 " + order.getOrderNo() + " 已开始配送，请保持手机畅通。");
+    }
+
+    @Override
     public void completeOrder(Long orderId) {
         List<Long> merchantIds = requireMerchantShopIds("只有商家可以完成订单");
         if (orderId == null) {
@@ -253,13 +278,13 @@ public class MerchantOrderServiceImpl implements MerchantOrderService {
             throw new BizException("订单不存在");
         }
         assertMerchantOwnsOrder(merchantIds, order);
-        if (!OrderStatusSupport.ACCEPTED.equals(order.getStatus())) {
-            throw new BizException("只有已接单的订单可以完成");
+        if (!OrderStatusSupport.DELIVERING.equals(order.getStatus())) {
+            throw new BizException("只有配送中的订单可以完成");
         }
 
-        // 条件更新：只有 ACCEPTED 能变为 COMPLETED，防止重复完成。
-        if (foodOrderMapper.completeIfAccepted(orderId, LocalDateTime.now()) != 1) {
-            throw new BizException("只有已接单的订单可以完成");
+        // 条件更新：只有 DELIVERING 能变为 COMPLETED，防止重复完成。
+        if (foodOrderMapper.completeIfDelivering(orderId, LocalDateTime.now()) != 1) {
+            throw new BizException("只有配送中的订单可以完成");
         }
         notifyOrderStatus(order, "订单已完成", "你的订单 " + order.getOrderNo() + " 已完成，祝你用餐愉快。");
     }

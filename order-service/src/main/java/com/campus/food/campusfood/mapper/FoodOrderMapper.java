@@ -46,7 +46,7 @@ public interface FoodOrderMapper {
                      @Param("cancelledAt") LocalDateTime cancelledAt);
 
     /**
-     * 统计某用户某活动下仍有效的订单数（PAID/ACCEPTED/COMPLETED）。
+     * 统计某用户某活动下仍有效的订单数（PAID/ACCEPTED/DELIVERING/COMPLETED）。
      *
      * @param campaignId 活动 ID
      * @param userId     用户 ID
@@ -58,8 +58,11 @@ public interface FoodOrderMapper {
     /** 仅当订单仍为待接单时原子接单。 */
     int acceptIfPaid(@Param("id") Long id, @Param("acceptedAt") LocalDateTime acceptedAt);
 
-    /** 仅当订单仍为已接单时原子完成。 */
-    int completeIfAccepted(@Param("id") Long id, @Param("completedAt") LocalDateTime completedAt);
+    /** 仅当订单仍为已接单时原子标记为配送中。 */
+    int deliverIfAccepted(@Param("id") Long id);
+
+    /** 仅当订单仍为配送中时原子完成。 */
+    int completeIfDelivering(@Param("id") Long id, @Param("completedAt") LocalDateTime completedAt);
 
     /**
      * 统计用户订单数。
